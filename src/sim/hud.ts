@@ -1,5 +1,6 @@
+import { stripDisplayName } from './landing'
 import { MPS_PER_KNOT } from './types'
-import type { FlightPhase, SimState } from './types'
+import type { FlightPhase, LandingRating, SimState } from './types'
 import { SOFT_CAP_KNOTS, stallSpeedKnotsFor } from './sim'
 
 export const KNOTS_PER_MPS = 1 / MPS_PER_KNOT
@@ -18,6 +19,7 @@ export type HudSnapshot = {
 	stallWarning: boolean
 	overspeedWarning: boolean
 	stabilityAssist: boolean
+	lastLanding: { stripLabel: string; rating: LandingRating; sinkRateMps: number; speedKnots: number } | null
 }
 
 function toDegrees(radians: number): number {
@@ -40,5 +42,8 @@ export function deriveHudSnapshot(state: SimState): HudSnapshot {
 		stallWarning: !state.onGround && (state.stalled || airspeedKnotsUnrounded < stallKnots + STALL_WARNING_MARGIN_KNOTS),
 		overspeedWarning: !state.onGround && airspeedKnotsUnrounded >= SOFT_CAP_KNOTS,
 		stabilityAssist: state.stabilityAssist,
+		lastLanding: state.lastLanding
+			? { stripLabel: stripDisplayName(state.lastLanding.stripId), rating: state.lastLanding.rating, sinkRateMps: state.lastLanding.sinkRateMps, speedKnots: state.lastLanding.speedKnots }
+			: null,
 	}
 }

@@ -90,7 +90,7 @@ export function Game() {
 			}
 			const events = stepSimStore(store, dt)
 			store.input.reset = false
-			if (events.some((event) => event.type === 'crashed')) {
+			if (events.some((event) => event.type === 'crashed' || event.type === 'reset')) {
 				resetFlaps()
 			}
 			scene.render(store.state, dt)

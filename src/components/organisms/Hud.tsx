@@ -7,6 +7,7 @@ const PHASE_LABELS: Record<FlightPhase, string> = {
 	ground: 'PARKED',
 	'takeoff-roll': 'TAKEOFF ROLL',
 	airborne: 'AIRBORNE',
+	approach: 'APPROACH',
 	landed: 'LANDED',
 }
 
@@ -40,6 +41,11 @@ export function Hud() {
 					<p className="mt-2 text-[10px] font-bold tracking-[0.25em]">{PHASE_LABELS[snapshot.phase]}</p>
 				</div>
 			</div>
+			{snapshot.phase === 'landed' && snapshot.lastLanding && (
+				<div className="mx-auto rounded-full border border-emerald-200/40 bg-emerald-400/90 px-6 py-2 text-center text-sm font-black tracking-widest text-slate-900 shadow-lg">
+					LANDED · {snapshot.lastLanding.stripLabel.toUpperCase()} · {snapshot.lastLanding.rating.toUpperCase()}
+				</div>
+			)}
 			<div className="flex items-end justify-between gap-4">
 				<AttitudeIndicator pitchDeg={snapshot.pitchDeg} rollDeg={snapshot.rollDeg} />
 				<div className="flex flex-col items-end gap-2">

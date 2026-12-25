@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState, stallSpeedKnotsFor, stepSim } from './sim'
+import { GRASS_STRIPS } from './terrain'
 import type { ControlInput, SimState, TerrainHeight } from './types'
 
 const flatTerrain: TerrainHeight = () => 0
@@ -44,8 +45,28 @@ function airborneState(patch: Partial<SimState> = {}): SimState {
 		stalled: false,
 		stabilityAssist: true,
 		verticalSpeed: 0,
+		lastLanding: null,
+		landedElapsedS: 0,
 		...patch,
 	}
+}
+
+function stepUntilTouchdown(state: SimState, ctrl: ControlInput, maxSteps = 40) {
+	let current = state
+	const events: ReturnType<typeof stepSim>['events'] = []
+	for (let step = 0; step < maxSteps; step += 1) {
+		const result = stepSim(current, ctrl, 0.05, flatTerrain)
+		current = result.state
+		events.push(...result.events)
+		if (result.events.some((event) => event.type === 'landed' || event.type === 'crashed')) {
+			break
+		}
+	}
+	return { state: current, events }
+}
+
+function gentleTouchdown(patch: Partial<SimState> = {}): SimState {
+	return airborneState({ position: { x: 0, y: 0.4, z: 0 }, speed: 30, pitch: 0, verticalSpeed: -3.5, throttle: 0.1, ...patch })
 }
 
 describe('createInitialState', () => {
@@ -107,6 +128,8 @@ describe('rotation and liftoff', () => {
 			stalled: false,
 			stabilityAssist: true,
 			verticalSpeed: 0,
+			lastLanding: null,
+			landedElapsedS: 0,
 		}
 		const first = stepSim(justBelowRotation, input({ throttleUp: true, pitch: 1 }), 0.05, flatTerrain)
 		expect(first.events.map((event) => event.type)).toEqual(['liftoff'])
@@ -326,37 +349,121 @@ describe('ground effect', () => {
 	it('retains more speed near the ground than high above it', () => {
 		const low: SimState = airborneState({ position: { x: 0, y: 1, z: 0 }, speed: 30, pitch: 0.15, throttle: 0.1 })
 		const high: SimState = airborneState({ position: { x: 0, y: 100, z: 0 }, speed: 30, pitch: 0.15, throttle: 0.1 })
-		const lowResult = stepMany(low, input({}), 1).state
-		const highResult = stepMany(high, input({}), 1).state
+		const lowResult = stepMany(low, input({}), 0.3).state
+		const highResult = stepMany(high, input({}), 0.3).state
 		expect(lowResult.speed).toBeGreaterThan(highResult.speed)
 	})
 
 	it('makes flares float: sink is less near the ground', () => {
 		const low: SimState = airborneState({ position: { x: 0, y: 1, z: 0 }, speed: 30, pitch: 0, throttle: 0.1 })
 		const high: SimState = airborneState({ position: { x: 0, y: 100, z: 0 }, speed: 30, pitch: 0, throttle: 0.1 })
-		const lowResult = stepMany(low, input({}), 1).state
-		const highResult = stepMany(high, input({}), 1).state
+		const lowResult = stepMany(low, input({}), 0.3).state
+		const highResult = stepMany(high, input({}), 0.3).state
 		expect(lowResult.verticalSpeed).toBeGreaterThan(highResult.verticalSpeed)
 	})
 })
 
 describe('landing', () => {
 	it('returns to the ground when altitude reaches terrain', () => {
-		const descending = airborneState({ position: { x: 0, y: 3, z: 0 }, speed: 30, pitch: -0.3 })
-		const { state, events } = stepMany(descending, input({ pitch: -1 }), 2)
+		const descending = gentleTouchdown()
+		const { state, events } = stepUntilTouchdown(descending, input({ pitch: 0.5 }))
 		expect(state.onGround).toBe(true)
 		expect(state.position.y).toBe(0)
 		expect(events.some((event) => event.type === 'landed')).toBe(true)
 	})
 
-	it('reports the Landing sink rate on landing', () => {
-		const descending = airborneState({ position: { x: 0, y: 2, z: 0 }, speed: 30, pitch: -0.3 })
-		const { events } = stepMany(descending, input({ pitch: -1 }), 2)
+	it('reports the Landing sink rate, Strip, and rating on landing', () => {
+		const descending = gentleTouchdown()
+		const { events } = stepUntilTouchdown(descending, input({ pitch: 0.5 }))
 		const landed = events.find((event) => event.type === 'landed')
 		expect(landed).toBeDefined()
 		if (landed && landed.type === 'landed') {
-			expect(landed.sinkRateMps).toBeLessThan(-5)
+			expect(landed.sinkRateMps).toBeLessThan(0)
+			expect(landed.sinkRateMps).toBeGreaterThan(-5)
+			expect(landed.stripId).toBe('main')
+			expect(['Perfect', 'Good']).toContain(landed.rating)
 		}
+	})
+})
+
+describe('landing rules', () => {
+	it('recognises a landing on each Grass Strip by proximity', () => {
+		for (const strip of GRASS_STRIPS) {
+			const { events } = stepUntilTouchdown(gentleTouchdown({ position: { x: strip.x, y: 0.4, z: strip.z } }), input({ pitch: 0.5 }))
+			const landed = events.find((event) => event.type === 'landed')
+			expect(landed).toBeDefined()
+			if (landed && landed.type === 'landed') {
+				expect(landed.stripId).toBe(strip.id)
+			}
+		}
+	})
+
+	it('rates a touchdown away from every Strip as an Open Field landing rated Hard', () => {
+		const { state, events } = stepUntilTouchdown(gentleTouchdown({ position: { x: 200, y: 0.4, z: 200 } }), input({ pitch: 0.5 }))
+		const landed = events.find((event) => event.type === 'landed')
+		expect(landed).toBeDefined()
+		if (landed && landed.type === 'landed') {
+			expect(landed.stripId).toBeNull()
+			expect(landed.rating).toBe('Hard')
+		}
+		expect(state.phase).toBe('landed')
+		expect(state.lastLanding?.stripId).toBeNull()
+		expect(state.lastLanding?.rating).toBe('Hard')
+	})
+
+	it('crashes on a hard ground impact and resets to the Main Strip', () => {
+		const hard = airborneState({ position: { x: 0, y: 0.5, z: 0 }, speed: 30, pitch: -0.3, verticalSpeed: -6, throttle: 0.7 })
+		const { state, events } = stepUntilTouchdown(hard, input({ pitch: -1 }))
+		const crashed = events.find((event) => event.type === 'crashed')
+		expect(crashed).toBeDefined()
+		if (crashed && crashed.type === 'crashed') {
+			expect(crashed.reason).toBe('hard-impact')
+		}
+		expect(state.phase).toBe('ground')
+		expect(state.position.x).toBe(0)
+		expect(state.speed).toBe(0)
+	})
+
+	it('crashes when stalled into the ground and resets to the Main Strip', () => {
+		const stalled = airborneState({ position: { x: 0, y: 0.4, z: 0 }, speed: 35, pitch: 0.4, verticalSpeed: -4, throttle: 0.7 })
+		const { state, events } = stepUntilTouchdown(stalled, input({ pitch: 1 }))
+		const crashed = events.find((event) => event.type === 'crashed')
+		expect(crashed).toBeDefined()
+		if (crashed && crashed.type === 'crashed') {
+			expect(crashed.reason).toBe('stall')
+		}
+		expect(state.phase).toBe('ground')
+		expect(state.speed).toBe(0)
+	})
+
+	it('shows the Landing Rating in the landed phase before resetting to the Main Strip', () => {
+		const landed = stepUntilTouchdown(gentleTouchdown(), input({ pitch: 0.5 }))
+		expect(landed.state.phase).toBe('landed')
+		expect(landed.state.lastLanding).not.toBeNull()
+		const waiting = stepMany(landed.state, idleInput, 2)
+		expect(waiting.state.phase).toBe('landed')
+		expect(waiting.state.lastLanding).not.toBeNull()
+		const reset = stepMany(waiting.state, idleInput, 2)
+		expect(reset.state.phase).toBe('ground')
+		expect(reset.state.position.x).toBe(0)
+		expect(reset.state.speed).toBeLessThan(1)
+		expect(reset.state.lastLanding).toBeNull()
+	})
+
+	it('resets from the landed phase with R', () => {
+		const landed = stepUntilTouchdown(gentleTouchdown(), input({ pitch: 0.5 })).state
+		expect(landed.phase).toBe('landed')
+		const { state, events } = stepSim(landed, input({ reset: true }), 0.05, flatTerrain)
+		expect(events.some((event) => event.type === 'reset')).toBe(true)
+		expect(state.phase).toBe('ground')
+		expect(state.lastLanding).toBeNull()
+	})
+
+	it('reports approach when low and descending, then airborne again when climbing', () => {
+		const descending = stepSim(airborneState({ position: { x: 0, y: 20, z: 0 }, speed: 30, pitch: -0.1, verticalSpeed: -2 }), idleInput, 0.05, flatTerrain)
+		expect(descending.state.phase).toBe('approach')
+		const climbing = stepSim(airborneState({ position: { x: 0, y: 20, z: 0 }, speed: 30, pitch: 0.2, verticalSpeed: 2 }), idleInput, 0.05, flatTerrain)
+		expect(climbing.state.phase).toBe('airborne')
 	})
 })
 

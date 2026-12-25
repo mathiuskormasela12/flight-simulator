@@ -1,6 +1,7 @@
+import { APPROACH_ALTITUDE_M, HARD_IMPACT_SINK_MPS, LANDED_DISPLAY_S, nearestStrip, rateLanding } from './landing'
 import { islandTerrainHeight, MAIN_STRIP } from './terrain'
 import { MPS_PER_KNOT } from './types'
-import type { ControlInput, FlightPhase, SimEvent, SimResult, SimState, TerrainHeight } from './types'
+import type { ControlInput, FlightPhase, LastLanding, SimEvent, SimResult, SimState, TerrainHeight } from './types'
 
 const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
@@ -62,6 +63,8 @@ export function createInitialState(terrainHeight: TerrainHeight = islandTerrainH
 		stalled: false,
 		stabilityAssist: true,
 		verticalSpeed: 0,
+		lastLanding: null,
+		landedElapsedS: 0,
 	}
 }
 
@@ -112,14 +115,15 @@ function dragAccel(speed: number, cl: number, heightAboveGround: number, airborn
 	return DRAG_SCALE * speed * speed * (CD_ZERO_LIFT + induced)
 }
 
-function groundPhase(previous: FlightPhase, speed: number, throttleUp: boolean): FlightPhase {
-	if (previous === 'landed' && speed >= 1 && !throttleUp) {
-		return 'landed'
-	}
+function groundPhase(speed: number): 'ground' | 'takeoff-roll' {
 	if (speed > 0.5) {
 		return 'takeoff-roll'
 	}
 	return 'ground'
+}
+
+function crash(terrainHeight: TerrainHeight, reason: 'sea' | 'hard-impact' | 'stall'): SimResult {
+	return { state: createInitialState(terrainHeight), events: [{ type: 'crashed', reason }] }
 }
 
 export function stepSim(state: SimState, input: ControlInput, dtRaw: number, terrainHeight: TerrainHeight): SimResult {
@@ -129,6 +133,13 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	const dt = Math.min(Math.max(dtRaw, 0), MAX_DT_S)
 	if (dt === 0) {
 		return { state, events: [] }
+	}
+	if (state.phase === 'landed') {
+		const landedElapsedS = state.landedElapsedS + dt
+		if (landedElapsedS >= LANDED_DISPLAY_S) {
+			return { state: createInitialState(terrainHeight), events: [{ type: 'reset' }] }
+		}
+		return { state: { ...state, landedElapsedS }, events: [] }
 	}
 	const events: SimEvent[] = []
 	let throttle = state.throttle
@@ -195,7 +206,7 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 		}
 	}
 	const speedUnclamped = Math.max(0, state.speed + accel * dt)
-	const speed = onGround ? speedUnclamped : Math.min(speedUnclamped, HARD_CAP_KNOTS * MPS_PER_KNOT)
+	let speed = onGround ? speedUnclamped : Math.min(speedUnclamped, HARD_CAP_KNOTS * MPS_PER_KNOT)
 	let phase: FlightPhase = state.phase
 	let ground = onGround
 	let liftoff = false
@@ -205,7 +216,7 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 		phase = 'airborne'
 		events.push({ type: 'liftoff' })
 	} else if (onGround) {
-		phase = groundPhase(state.phase, speed, input.throttleUp)
+		phase = groundPhase(speed)
 	}
 	let verticalSpeed = state.verticalSpeed
 	if (liftoff) {
@@ -235,14 +246,56 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 		const groundHeight = terrainHeight(nextPosition.x, nextPosition.z)
 		if (verticalSpeed < 0 && nextPosition.y <= groundHeight) {
 			if (groundHeight < -1) {
-				return { state: createInitialState(terrainHeight), events: [{ type: 'crashed', reason: 'sea' }] }
+				return crash(terrainHeight, 'sea')
+			}
+			if (stalled) {
+				return crash(terrainHeight, 'stall')
+			}
+			if (Math.abs(verticalSpeed) > HARD_IMPACT_SINK_MPS) {
+				return crash(terrainHeight, 'hard-impact')
+			}
+			const found = nearestStrip(nextPosition.x, nextPosition.z)
+			const rating = rateLanding({
+				sinkRateMps: verticalSpeed,
+				pitch,
+				pitchInput: input.pitch,
+				stripDistanceM: found?.distanceM ?? null,
+			})
+			const lastLanding: LastLanding = {
+				stripId: found?.strip.id ?? null,
+				rating,
+				sinkRateMps: verticalSpeed,
+				speedKnots: speed / MPS_PER_KNOT,
 			}
 			ground = true
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
-			events.push({ type: 'landed', sinkRateMps: verticalSpeed, speedKnots: speed / MPS_PER_KNOT })
+			events.push({ type: 'landed', stripId: lastLanding.stripId, rating, sinkRateMps: verticalSpeed, speedKnots: lastLanding.speedKnots })
+			speed = 0
 			verticalSpeed = 0
+			return {
+				state: {
+					position: nextPosition,
+					speed,
+					pitch: 0,
+					roll: 0,
+					yaw,
+					throttle,
+					phase,
+					onGround: true,
+					flapsDown,
+					stalled: false,
+					stabilityAssist,
+					verticalSpeed: 0,
+					lastLanding,
+					landedElapsedS: 0,
+				},
+				events,
+			}
 		}
+	}
+	if (!ground) {
+		phase = heightAboveGround <= APPROACH_ALTITUDE_M && verticalSpeed < 0 ? 'approach' : 'airborne'
 	}
 	return {
 		state: {
@@ -258,6 +311,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			stalled: ground ? false : stalled,
 			stabilityAssist,
 			verticalSpeed: ground ? 0 : verticalSpeed,
+			lastLanding: state.lastLanding,
+			landedElapsedS: state.landedElapsedS,
 		},
 		events,
 	}

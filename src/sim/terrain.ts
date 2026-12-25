@@ -1,6 +1,7 @@
-import type { TerrainHeight } from './types'
+import type { StripId, TerrainHeight } from './types'
 
 export type StripDefinition = {
+	id: StripId
 	name: 'Main Strip' | 'Grass Strip'
 	paved: boolean
 	x: number
@@ -12,6 +13,7 @@ export type StripDefinition = {
 }
 
 export const MAIN_STRIP: StripDefinition = {
+	id: 'main',
 	name: 'Main Strip',
 	paved: true,
 	x: 0,
@@ -23,8 +25,8 @@ export const MAIN_STRIP: StripDefinition = {
 }
 
 export const GRASS_STRIPS: readonly StripDefinition[] = [
-	{ name: 'Grass Strip', paved: false, x: -450, z: -350, length: 260, width: 18, rotation: Math.PI / 2 },
-	{ name: 'Grass Strip', paved: false, x: 520, z: 380, length: 260, width: 18, rotation: -0.5 },
+	{ id: 'grass-1', name: 'Grass Strip', paved: false, x: -450, z: -350, length: 260, width: 18, rotation: Math.PI / 2 },
+	{ id: 'grass-2', name: 'Grass Strip', paved: false, x: 520, z: 380, length: 260, width: 18, rotation: -0.5 },
 ]
 
 export const STRIPS: readonly StripDefinition[] = [MAIN_STRIP, ...GRASS_STRIPS]

@@ -1,6 +1,17 @@
 export const MPS_PER_KNOT = 0.514444
 
-export type FlightPhase = 'ground' | 'takeoff-roll' | 'airborne' | 'landed'
+export type FlightPhase = 'ground' | 'takeoff-roll' | 'airborne' | 'approach' | 'landed'
+
+export type LandingRating = 'Perfect' | 'Good' | 'Hard'
+
+export type StripId = 'main' | 'grass-1' | 'grass-2'
+
+export type LastLanding = {
+	stripId: StripId | null
+	rating: LandingRating
+	sinkRateMps: number
+	speedKnots: number
+}
 
 export type Vec3 = {
 	x: number
@@ -21,6 +32,8 @@ export type SimState = {
 	stalled: boolean
 	stabilityAssist: boolean
 	verticalSpeed: number
+	lastLanding: LastLanding | null
+	landedElapsedS: number
 }
 
 export type ControlInput = {
@@ -40,8 +53,8 @@ export type SimEvent =
 	| { type: 'liftoff' }
 	| { type: 'stalled' }
 	| { type: 'stall-recovered' }
-	| { type: 'landed'; sinkRateMps: number; speedKnots: number }
-	| { type: 'crashed'; reason: 'sea' }
+	| { type: 'landed'; stripId: StripId | null; rating: LandingRating; sinkRateMps: number; speedKnots: number }
+	| { type: 'crashed'; reason: 'sea' | 'hard-impact' | 'stall' }
 	| { type: 'reset' }
 
 export type SimResult = {
