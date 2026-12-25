@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState } from '../sim/sim'
 import type { TerrainHeight } from '../sim/types'
-import { createSimStore, resetSimStore, stepSimStore } from './simStore'
+import { createSimStore, stepSimStore } from './simStore'
 
 const flatTerrain: TerrainHeight = () => 0
 
 describe('simStore', () => {
-	it('starts parked on the Main Strip', () => {
+	it('starts parked on the Main Strip at idle throttle', () => {
 		const store = createSimStore(flatTerrain)
-		expect(store.state).toEqual(createInitialState(flatTerrain))
+		expect(store.state.phase).toBe('ground')
+		expect(store.state.onGround).toBe(true)
+		expect(store.state.speed).toBe(0)
+		expect(store.state.throttle).toBe(0.1)
+		expect(store.state.position.y).toBe(0)
 	})
 
 	it('mutates state in place when stepped with input', () => {
@@ -21,14 +24,17 @@ describe('simStore', () => {
 		expect(store.state.throttle).toBeGreaterThan(0.5)
 	})
 
-	it('resets to the Main Strip', () => {
+	it('resets to the Main Strip through the reset input', () => {
 		const store = createSimStore(flatTerrain)
 		store.input.throttleUp = true
 		for (let i = 0; i < 10; i += 1) {
 			stepSimStore(store, 0.1)
 		}
-		resetSimStore(store)
+		store.input.throttleUp = false
+		store.input.reset = true
+		stepSimStore(store, 0.1)
 		expect(store.state.speed).toBe(0)
 		expect(store.state.phase).toBe('ground')
+		expect(store.state.position.z).toBe(150)
 	})
 })

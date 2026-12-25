@@ -27,7 +27,3 @@ export function stepSimStore(store: SimStore, dt: number): SimEvent[] {
 	store.state = result.state
 	return result.events
 }
-
-export function resetSimStore(store: SimStore): void {
-	store.state = createInitialState(store.terrainHeight)
-}

@@ -1,12 +1,23 @@
 import { useAtomValue } from 'jotai'
+import type { FlightPhase } from '../../sim/types'
 import { hudSnapshotAtom } from '../../state/atoms'
 import { AttitudeIndicator } from '../atoms/AttitudeIndicator'
 
-const PHASE_LABELS: Record<string, string> = {
+const PHASE_LABELS: Record<FlightPhase, string> = {
 	ground: 'PARKED',
 	'takeoff-roll': 'TAKEOFF ROLL',
 	airborne: 'AIRBORNE',
 	landed: 'LANDED',
+}
+
+function TapeCard({ label, value, unit }: { label: string; value: number; unit: string }) {
+	return (
+		<div className="rounded-2xl border border-white/25 bg-slate-950/45 px-4 py-3 backdrop-blur-md">
+			<p className="text-[10px] font-bold tracking-[0.25em] text-sky-200">{label}</p>
+			<p className="text-3xl font-black tabular-nums">{value}</p>
+			<p className="text-xs font-semibold text-sky-200">{unit}</p>
+		</div>
+	)
 }
 
 export function Hud() {
@@ -16,16 +27,9 @@ export function Hud() {
 		<div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 text-white sm:p-6">
 			<div className="flex items-start justify-between gap-4">
 				<div className="flex gap-3">
-					<div className="rounded-2xl border border-white/25 bg-slate-950/45 px-4 py-3 backdrop-blur-md">
-						<p className="text-[10px] font-bold tracking-[0.25em] text-sky-200">AIRSPEED</p>
-						<p className="text-3xl font-black tabular-nums">{snapshot.airspeedKnots}</p>
-						<p className="text-xs font-semibold text-sky-200">knots</p>
-					</div>
-					<div className="rounded-2xl border border-white/25 bg-slate-950/45 px-4 py-3 backdrop-blur-md">
-						<p className="text-[10px] font-bold tracking-[0.25em] text-sky-200">ALTITUDE</p>
-						<p className="text-3xl font-black tabular-nums">{snapshot.altitudeFeet}</p>
-						<p className="text-xs font-semibold text-sky-200">feet</p>
-					</div>
+					<TapeCard label="AIRSPEED" value={snapshot.airspeedKnots} unit="knots" />
+					<TapeCard label="ALTITUDE" value={snapshot.altitudeFeet} unit="feet" />
+					<TapeCard label="HEADING" value={snapshot.headingDeg} unit="degrees" />
 				</div>
 				<div className="rounded-2xl border border-white/25 bg-slate-950/45 px-4 py-3 text-right backdrop-blur-md">
 					<p className="text-[10px] font-bold tracking-[0.25em] text-sky-200">THROTTLE</p>

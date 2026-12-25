@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { islandTerrainHeight, MAIN_STRIP } from '../sim/terrain'
+import { distanceFromMainStrip, islandTerrainHeight, MAIN_STRIP } from '../sim/terrain'
 import type { SimState, TerrainHeight } from '../sim/types'
 
 export type GameScene = {
@@ -170,7 +170,7 @@ function buildScenery(terrainHeight: TerrainHeight): THREE.Group {
 		const x = (random() - 0.5) * 1700
 		const z = (random() - 0.5) * 1700
 		const height = terrainHeight(x, z)
-		const distanceFromStrip = Math.hypot(Math.max(Math.abs(x - MAIN_STRIP.x) - MAIN_STRIP.width / 2, 0), Math.max(Math.abs(z - MAIN_STRIP.z) - MAIN_STRIP.length / 2, 0))
+		const distanceFromStrip = distanceFromMainStrip(x, z)
 		if (height > 3 && height < 13 && distanceFromStrip > 22 && Math.hypot(x, z) < 850) {
 			trees.push({ x, z, height, scale: 0.8 + random() * 0.6 })
 		}

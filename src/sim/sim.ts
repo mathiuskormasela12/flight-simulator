@@ -1,5 +1,6 @@
 import { islandTerrainHeight, MAIN_STRIP } from './terrain'
-import type { ControlInput, SimEvent, SimResult, SimState, TerrainHeight } from './types'
+import { MPS_PER_KNOT } from './types'
+import type { ControlInput, FlightPhase, SimEvent, SimResult, SimState, TerrainHeight } from './types'
 
 const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
@@ -12,7 +13,6 @@ const MAX_PITCH_RAD = 0.55
 const MAX_ROLL_RAD = 0.9
 const PITCH_RATE_RAD_S = 1.5
 const ROLL_RATE_RAD_S = 2
-const LEVEL_RATE_RAD_S = 0.9
 const TURN_RATE_RAD_S = 1.5
 const GROUND_STEER_RATE_RAD_S = 0.5
 const ROLLING_RESISTANCE_MPS2 = 2.5
@@ -45,6 +45,16 @@ function dragAccel(speed: number): number {
 	return 0.002 * speed * speed + 0.01 * speed
 }
 
+function groundPhase(previous: FlightPhase, speed: number, throttleUp: boolean): FlightPhase {
+	if (previous === 'landed' && speed >= 1 && !throttleUp) {
+		return 'landed'
+	}
+	if (speed > 0.5) {
+		return 'takeoff-roll'
+	}
+	return 'ground'
+}
+
 export function stepSim(state: SimState, input: ControlInput, dtRaw: number, terrainHeight: TerrainHeight): SimResult {
 	if (input.reset) {
 		return { state: createInitialState(terrainHeight), events: [{ type: 'reset' }] }
@@ -65,21 +75,13 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	const rollTarget = onGround ? 0 : input.roll * MAX_ROLL_RAD
 	const pitch = moveTowards(state.pitch, pitchTarget, PITCH_RATE_RAD_S * dt)
 	const roll = moveTowards(state.roll, rollTarget, ROLL_RATE_RAD_S * dt)
-	let pitchAdjusted = pitch
-	let rollAdjusted = roll
-	if (!onGround && input.pitch === 0) {
-		pitchAdjusted = moveTowards(pitch, 0, LEVEL_RATE_RAD_S * dt * 0.5)
-	}
-	if (!onGround && input.roll === 0) {
-		rollAdjusted = moveTowards(roll, 0, LEVEL_RATE_RAD_S * dt * 0.5)
-	}
 	let yaw = state.yaw
 	if (onGround) {
 		if (input.roll !== 0 && state.speed > 0.5) {
 			yaw += input.roll * GROUND_STEER_RATE_RAD_S * Math.min(1, state.speed / 8) * dt
 		}
 	} else {
-		yaw += Math.sin(rollAdjusted) * TURN_RATE_RAD_S * dt
+		yaw += Math.sin(roll) * TURN_RATE_RAD_S * dt
 	}
 	const thrust = throttle * MAX_THRUST_ACCEL * Math.max(0, 1 - state.speed / THRUST_FALLOFF_SPEED_MPS)
 	let accel = thrust - dragAccel(state.speed)
@@ -89,24 +91,24 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			accel -= BRAKE_ACCEL_MPS2
 		}
 	}
-	let speed = Math.max(0, state.speed + accel * dt)
-	let phase: SimState['phase'] = state.phase
+	const speed = Math.max(0, state.speed + accel * dt)
+	let phase: FlightPhase = state.phase
 	let ground = onGround
 	if (onGround && speed >= ROTATION_SPEED_MPS && input.pitch > 0.3) {
 		ground = false
 		phase = 'airborne'
 		events.push({ type: 'liftoff' })
 	} else if (onGround) {
-		phase = state.phase === 'landed' && speed < 1 ? 'ground' : state.phase === 'landed' ? 'landed' : speed > 0.5 ? 'takeoff-roll' : 'ground'
+		phase = groundPhase(state.phase, speed, input.throttleUp)
 	}
 	let verticalSpeed = 0
 	if (!ground) {
-		verticalSpeed = speed * Math.sin(pitchAdjusted)
+		verticalSpeed = speed * Math.sin(pitch)
 		if (speed < STALL_SPEED_MPS) {
 			verticalSpeed -= (STALL_SPEED_MPS - speed) * 0.5
 		}
 	}
-	const cosPitch = Math.cos(pitchAdjusted)
+	const cosPitch = Math.cos(pitch)
 	const forwardX = Math.sin(yaw) * cosPitch
 	const forwardZ = -Math.cos(yaw) * cosPitch
 	const nextX = state.position.x + forwardX * speed * dt
@@ -118,22 +120,22 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	}
 	if (!ground) {
 		const groundHeight = terrainHeight(nextPosition.x, nextPosition.z)
-		if (nextPosition.y <= groundHeight) {
+		if (verticalSpeed < 0 && nextPosition.y <= groundHeight) {
 			if (groundHeight < -1) {
 				return { state: createInitialState(terrainHeight), events: [{ type: 'crashed', reason: 'sea' }] }
 			}
 			ground = true
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
-			events.push({ type: 'landed', sinkRateMps: verticalSpeed, speedKnots: speed / 0.514444 })
+			events.push({ type: 'landed', sinkRateMps: verticalSpeed, speedKnots: speed / MPS_PER_KNOT })
 		}
 	}
 	return {
 		state: {
 			position: nextPosition,
 			speed,
-			pitch: ground ? 0 : pitchAdjusted,
-			roll: ground ? 0 : rollAdjusted,
+			pitch: ground ? 0 : pitch,
+			roll: ground ? 0 : roll,
 			yaw,
 			throttle,
 			phase,

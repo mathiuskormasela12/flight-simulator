@@ -9,18 +9,15 @@ import { Hud } from '../organisms/Hud'
 
 const SNAPSHOT_INTERVAL_S = 0.1
 
-function isPitchKey(key: string, direction: 'up' | 'down'): boolean {
-	if (direction === 'up') {
-		return key === 'w' || key === 'W' || key === 'ArrowUp'
-	}
-	return key === 's' || key === 'S' || key === 'ArrowDown'
+const KEY_GROUPS = {
+	pitchUp: ['w', 'W', 'ArrowUp'],
+	pitchDown: ['s', 'S', 'ArrowDown'],
+	rollLeft: ['a', 'A', 'ArrowLeft'],
+	rollRight: ['d', 'D', 'ArrowRight'],
 }
 
-function isRollKey(key: string, direction: 'left' | 'right'): boolean {
-	if (direction === 'left') {
-		return key === 'a' || key === 'A' || key === 'ArrowLeft'
-	}
-	return key === 'd' || key === 'D' || key === 'ArrowRight'
+function anyPressed(pressed: string[], keys: string[]): boolean {
+	return keys.some((key) => pressed.includes(key))
 }
 
 export function Game() {
@@ -34,21 +31,22 @@ export function Game() {
 		const store = createSimStore(islandTerrainHeight)
 		const scene = createGameScene(canvas, islandTerrainHeight)
 		const pressed = new Set<string>()
-		const pendingReset = { current: false }
+		let pendingReset = false
 		const applyKeys = () => {
+			const keys = Array.from(pressed)
 			const input = store.input
 			input.throttleUp = pressed.has('Shift')
 			input.throttleDown = pressed.has('Control')
 			input.brake = pressed.has(' ')
-			input.pitch = (Array.from(pressed).some((key) => isPitchKey(key, 'up')) ? 1 : 0) - (Array.from(pressed).some((key) => isPitchKey(key, 'down')) ? 1 : 0)
-			input.roll = (Array.from(pressed).some((key) => isRollKey(key, 'right')) ? 1 : 0) - (Array.from(pressed).some((key) => isRollKey(key, 'left')) ? 1 : 0)
+			input.pitch = (anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)
+			input.roll = (anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
 				event.preventDefault()
 			}
 			if ((event.key === 'r' || event.key === 'R') && !event.repeat) {
-				pendingReset.current = true
+				pendingReset = true
 			}
 			pressed.add(event.key)
 			applyKeys()
@@ -71,9 +69,9 @@ export function Game() {
 		const loop = (now: number) => {
 			const dt = Math.min((now - lastTime) / 1000, 0.05)
 			lastTime = now
-			if (pendingReset.current) {
+			if (pendingReset) {
 				store.input.reset = true
-				pendingReset.current = false
+				pendingReset = false
 			}
 			stepSimStore(store, dt)
 			store.input.reset = false

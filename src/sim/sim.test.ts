@@ -17,7 +17,7 @@ function input(patch: Partial<ControlInput>): ControlInput {
 	return { ...idleInput, ...patch }
 }
 
-function stepMany(state: SimState, ctrl: ControlInput, seconds: number, dt = 0.1) {
+function stepMany(state: SimState, ctrl: ControlInput, seconds: number, dt = 0.05) {
 	let current = state
 	let events: ReturnType<typeof stepSim>['events'] = []
 	for (let elapsed = 0; elapsed < seconds; elapsed += dt) {
@@ -56,7 +56,7 @@ describe('createInitialState', () => {
 })
 
 describe('ground roll', () => {
-	it('raises throttle and rolls down the runway when Shift is held', () => {
+	it('raises throttle and rolls down the Main Strip when Shift is held', () => {
 		const { state } = stepMany(createInitialState(flatTerrain), input({ throttleUp: true }), 3)
 		expect(state.throttle).toBeGreaterThan(0.9)
 		expect(state.phase).toBe('takeoff-roll')
@@ -87,6 +87,39 @@ describe('ground roll', () => {
 })
 
 describe('rotation and liftoff', () => {
+	it('does not flicker back to the ground on the liftoff frame', () => {
+		const justBelowRotation: SimState = {
+			position: { x: 0, y: 0, z: 100 },
+			speed: 28,
+			pitch: 0,
+			roll: 0,
+			yaw: 0,
+			throttle: 1,
+			phase: 'takeoff-roll',
+			onGround: true,
+		}
+		const first = stepSim(justBelowRotation, input({ throttleUp: true, pitch: 1 }), 0.05, flatTerrain)
+		expect(first.events.map((event) => event.type)).toEqual(['liftoff'])
+		expect(first.state.onGround).toBe(false)
+		const second = stepSim(first.state, input({ throttleUp: true, pitch: 1 }), 0.05, flatTerrain)
+		expect(second.state.onGround).toBe(false)
+		expect(second.state.phase).toBe('airborne')
+	})
+
+	it('steers on the ground with roll input', () => {
+		const rolling = stepMany(createInitialState(flatTerrain), input({ throttleUp: true }), 2).state
+		const steered = stepMany(rolling, input({ throttleUp: true, roll: 1 }), 1).state
+		expect(steered.yaw).toBeGreaterThan(0)
+	})
+
+	it('clamps dt to the step ceiling and ignores zero dt', () => {
+		const state = airborneState()
+		const clamped = stepSim(state, idleInput, 10, flatTerrain)
+		const ceiling = stepSim(state, idleInput, 0.05, flatTerrain)
+		expect(clamped.state).toEqual(ceiling.state)
+		expect(stepSim(state, idleInput, 0, flatTerrain).state).toBe(state)
+	})
+
 	it('lifts off at rotation speed with pitch input', () => {
 		const rolling = stepMany(createInitialState(flatTerrain), input({ throttleUp: true }), 5).state
 		expect(rolling.speed).toBeGreaterThanOrEqual(28.3)
@@ -140,7 +173,7 @@ describe('landing', () => {
 		expect(events.some((event) => event.type === 'landed')).toBe(true)
 	})
 
-	it('reports the touchdown sink rate on landing', () => {
+	it('reports the Landing sink rate on landing', () => {
 		const descending = airborneState({ position: { x: 0, y: 2, z: 0 }, speed: 30, pitch: -0.3 })
 		const { events } = stepMany(descending, input({ pitch: -1 }), 2)
 		const landed = events.find((event) => event.type === 'landed')

@@ -18,6 +18,12 @@ function hillHeight(x: number, z: number): number {
 	)
 }
 
+export function distanceFromMainStrip(x: number, z: number): number {
+	const dx = Math.max(Math.abs(x - MAIN_STRIP.x) - MAIN_STRIP.width / 2, 0)
+	const dz = Math.max(Math.abs(z - MAIN_STRIP.z) - MAIN_STRIP.length / 2, 0)
+	return Math.hypot(dx, dz)
+}
+
 function onMainStrip(x: number, z: number, margin: number): boolean {
 	return Math.abs(x - MAIN_STRIP.x) <= MAIN_STRIP.width / 2 + margin && Math.abs(z - MAIN_STRIP.z) <= MAIN_STRIP.length / 2 + margin
 }
@@ -26,9 +32,7 @@ export const islandTerrainHeight: TerrainHeight = (x, z) => {
 	if (onMainStrip(x, z, 0)) {
 		return 0
 	}
-	const dx = Math.max(Math.abs(x - MAIN_STRIP.x) - MAIN_STRIP.width / 2, 0)
-	const dz = Math.max(Math.abs(z - MAIN_STRIP.z) - MAIN_STRIP.length / 2, 0)
-	const distanceFromStrip = Math.hypot(dx, dz)
+	const distanceFromStrip = distanceFromMainStrip(x, z)
 	if (distanceFromStrip < 30) {
 		const t = distanceFromStrip / 30
 		const smooth = t * t * (3 - 2 * t)

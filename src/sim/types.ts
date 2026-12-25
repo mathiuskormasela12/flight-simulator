@@ -1,3 +1,5 @@
+export const MPS_PER_KNOT = 0.514444
+
 export type FlightPhase = 'ground' | 'takeoff-roll' | 'airborne' | 'landed'
 
 export type Vec3 = {
