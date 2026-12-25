@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useStore } from 'jotai'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
+import { applyLandingToRecords, hudSnapshotAtom, pausedAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
 import { createSimStore, stepSimStore } from '../../state/simStore'
-import { hudSnapshotAtom } from '../../state/atoms'
 import { createGameScene } from '../../three/GameScene'
 import { Hud } from '../organisms/Hud'
+import { PauseMenu } from '../organisms/PauseMenu'
+import { GameScreen } from '../templates/GameScreen'
 
 const SNAPSHOT_INTERVAL_S = 0.1
 
@@ -22,32 +24,44 @@ function anyPressed(pressed: string[], keys: string[]): boolean {
 
 export function Game() {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null)
-	const setHudSnapshot = useSetAtom(hudSnapshotAtom)
+	const store = useStore()
+	const paused = useAtomValue(pausedAtom)
 	useEffect(() => {
 		const canvas = canvasRef.current
 		if (!canvas) {
 			return
 		}
-		const store = createSimStore(islandTerrainHeight)
+		const sim = createSimStore(islandTerrainHeight)
 		const scene = createGameScene(canvas, islandTerrainHeight)
 		const pressed = new Set<string>()
 		let pendingReset = false
 		let flapsDown = false
-		let stabilityAssist = true
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
-			const input = store.input
+			const settings = store.get(settingsAtom)
+			const factor = sensitivityFactor(settings.sensitivity)
+			const input = sim.input
 			input.throttleUp = pressed.has('Shift')
 			input.throttleDown = pressed.has('Control')
 			input.brake = pressed.has(' ')
-			input.pitch = (anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)
-			input.roll = (anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)
+			input.pitch = (((anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)) * factor)
+			input.roll = (((anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)) * factor)
+			input.stabilityAssist = settings.stabilityAssist
 		}
 		const resetFlaps = () => {
 			flapsDown = false
-			store.input.flapsDown = false
+			sim.input.flapsDown = false
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !event.repeat) {
+				store.set(pausedAtom, (prev) => !prev)
+				pressed.clear()
+				applyKeys()
+				return
+			}
+			if (store.get(pausedAtom)) {
+				return
+			}
 			if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
 				event.preventDefault()
 			}
@@ -56,11 +70,10 @@ export function Game() {
 			}
 			if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
 				flapsDown = !flapsDown
-				store.input.flapsDown = flapsDown
+				sim.input.flapsDown = flapsDown
 			}
 			if ((event.key === 't' || event.key === 'T') && !event.repeat) {
-				stabilityAssist = !stabilityAssist
-				store.input.stabilityAssist = stabilityAssist
+				store.set(settingsAtom, (prev) => ({ ...prev, stabilityAssist: !prev.stabilityAssist }))
 			}
 			pressed.add(event.key)
 			applyKeys()
@@ -79,25 +92,35 @@ export function Game() {
 		let frameId = 0
 		let lastTime = performance.now()
 		let snapshotTimer = 0
-		setHudSnapshot(deriveHudSnapshot(store.state))
+		store.set(hudSnapshotAtom, deriveHudSnapshot(sim.state))
 		const loop = (now: number) => {
 			const dt = Math.min((now - lastTime) / 1000, 0.05)
 			lastTime = now
+			if (store.get(pausedAtom)) {
+				frameId = requestAnimationFrame(loop)
+				return
+			}
+			applyKeys()
 			if (pendingReset) {
-				store.input.reset = true
+				sim.input.reset = true
 				pendingReset = false
 				resetFlaps()
 			}
-			const events = stepSimStore(store, dt)
-			store.input.reset = false
-			if (events.some((event) => event.type === 'crashed' || event.type === 'reset')) {
-				resetFlaps()
+			const events = stepSimStore(sim, dt)
+			sim.input.reset = false
+			for (const event of events) {
+				if (event.type === 'landed') {
+					store.set(recordsAtom, (prev) => applyLandingToRecords(prev, event.stripId, event.rating))
+				}
+				if (event.type === 'crashed' || event.type === 'reset') {
+					resetFlaps()
+				}
 			}
-			scene.render(store.state, dt)
+			scene.render(sim.state, dt)
 			snapshotTimer += dt
 			if (snapshotTimer >= SNAPSHOT_INTERVAL_S) {
 				snapshotTimer = 0
-				setHudSnapshot(deriveHudSnapshot(store.state))
+				store.set(hudSnapshotAtom, deriveHudSnapshot(sim.state))
 			}
 			frameId = requestAnimationFrame(loop)
 		}
@@ -109,11 +132,11 @@ export function Game() {
 			window.removeEventListener('blur', onBlur)
 			scene.dispose()
 		}
-	}, [setHudSnapshot])
+	}, [store])
 	return (
-		<div className="relative h-screen w-screen overflow-hidden bg-sky-300">
-			<canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+		<GameScreen canvasRef={canvasRef}>
 			<Hud />
-		</div>
+			{paused && <PauseMenu />}
+		</GameScreen>
 	)
 }

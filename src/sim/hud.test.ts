@@ -70,8 +70,26 @@ describe('deriveHudSnapshot', () => {
 		expect(deriveHudSnapshot(state({ speed: 110 * 0.514444 })).overspeedWarning).toBe(false)
 	})
 
+	it('raises the stall speed in a banked turn', () => {
+		expect(deriveHudSnapshot(state({ roll: 0.5 })).stallKnots).toBe(53)
+		expect(deriveHudSnapshot(state({ roll: 0 })).stallKnots).toBe(50)
+	})
+
 	it('passes Stability Assist state through', () => {
 		expect(deriveHudSnapshot(state({ stabilityAssist: false })).stabilityAssist).toBe(false)
+	})
+
+	it('exposes the hard cap, flaps state and stall speed for the current configuration', () => {
+		expect(deriveHudSnapshot(state()).hardCapKnots).toBe(163)
+		expect(deriveHudSnapshot(state()).flapsDown).toBe(false)
+		expect(deriveHudSnapshot(state({ roll: 0 })).stallKnots).toBe(50)
+		expect(deriveHudSnapshot(state({ roll: 0, flapsDown: true })).stallKnots).toBe(46)
+	})
+
+	it('converts vertical speed to feet per minute', () => {
+		expect(deriveHudSnapshot(state({ verticalSpeed: 5 })).verticalSpeedFpm).toBe(984)
+		expect(deriveHudSnapshot(state({ verticalSpeed: -2.54 })).verticalSpeedFpm).toBe(-500)
+		expect(deriveHudSnapshot(state({ verticalSpeed: 0 })).verticalSpeedFpm).toBe(0)
 	})
 })
 
