@@ -13,6 +13,9 @@ function state(patch: Partial<SimState> = {}): SimState {
 		phase: 'airborne',
 		onGround: false,
 		flapsDown: false,
+		stalled: false,
+		stabilityAssist: true,
+		verticalSpeed: 0,
 		...patch,
 	}
 }
@@ -47,5 +50,25 @@ describe('deriveHudSnapshot', () => {
 		expect(deriveHudSnapshot(state({ speed: 25.7222 })).stallWarning).toBe(true)
 		expect(deriveHudSnapshot(state({ speed: 40 })).stallWarning).toBe(false)
 		expect(deriveHudSnapshot(state({ speed: 20, onGround: true })).stallWarning).toBe(false)
+	})
+
+	it('warns about three knots above the flap-adjusted stall speed', () => {
+		expect(deriveHudSnapshot(state({ speed: 47 * 0.514444, flapsDown: true })).stallWarning).toBe(true)
+		expect(deriveHudSnapshot(state({ speed: 50 * 0.514444, flapsDown: true })).stallWarning).toBe(false)
+		expect(deriveHudSnapshot(state({ speed: 52 * 0.514444, roll: 0 })).stallWarning).toBe(true)
+		expect(deriveHudSnapshot(state({ speed: 53 * 0.514444, roll: 0 })).stallWarning).toBe(false)
+	})
+
+	it('warns when stalled even above stall speed', () => {
+		expect(deriveHudSnapshot(state({ speed: 60, stalled: true })).stallWarning).toBe(true)
+	})
+
+	it('warns on overspeed at the soft cap', () => {
+		expect(deriveHudSnapshot(state({ speed: 138 * 0.514444 })).overspeedWarning).toBe(true)
+		expect(deriveHudSnapshot(state({ speed: 110 * 0.514444 })).overspeedWarning).toBe(false)
+	})
+
+	it('passes Stability Assist state through', () => {
+		expect(deriveHudSnapshot(state({ stabilityAssist: false })).stabilityAssist).toBe(false)
 	})
 })

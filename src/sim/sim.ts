@@ -6,18 +6,40 @@ const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
 const THROTTLE_DOWN_RATE = 0.8
 const ROTATION_SPEED_MPS = 28.3
+const GRAVITY_MPS2 = 9.81
+
 const STALL_SPEED_KNOTS = 50
 const STALL_SPEED_FLAPS_DOWN_KNOTS = 46
-const MAX_THRUST_ACCEL = 22
-const THRUST_FALLOFF_SPEED_MPS = 110
+const CL_MAX = 1.6
+const CL_MAX_FLAPS_DOWN = 1.85
+const CL_ZERO_ALPHA = 0.2
+const STALL_ALPHA_RAD = 0.28
+const STALL_ALPHA_FLAPS_DOWN_RAD = 0.32
+const CD_ZERO_LIFT = 0.03
+const INDUCED_DRAG_FACTOR = 0.04
+const DRAG_SCALE = 0.1134
+const MAX_THRUST_ACCEL = 26
+const THRUST_FALLOFF_SPEED_MPS = 180
+export const SOFT_CAP_KNOTS = 137.5
+const SOFT_CAP_DRAG = 2
+const HARD_CAP_KNOTS = 163
+const GROUND_EFFECT_HEIGHT_M = 3
+const GROUND_EFFECT_REDUCTION = 0.6
+const VERTICAL_DAMPING = 0.15
 const MAX_PITCH_RAD = 0.55
 const MAX_ROLL_RAD = 0.9
-const PITCH_RATE_RAD_S = 1.5
+const PITCH_RATE_RAD_S = 0.6
 const ROLL_RATE_RAD_S = 2
 const TURN_RATE_RAD_S = 1.5
 const GROUND_STEER_RATE_RAD_S = 0.5
 const ROLLING_RESISTANCE_MPS2 = 2.5
 const BRAKE_ACCEL_MPS2 = 12
+const STALL_NOSE_DROP_RAD = -0.35
+const STABILITY_PITCH_RATE_RAD_S = 1.4
+const STABILITY_ROLL_RATE_RAD_S = 3.5
+const PASSIVE_PITCH_RATE_RAD_S = 0.7
+const PASSIVE_ROLL_RATE_RAD_S = 0.9
+const STABILITY_TARGET_PULL = 0.3
 const MAX_DT_S = 0.05
 
 export function createInitialState(terrainHeight: TerrainHeight = islandTerrainHeight): SimState {
@@ -33,6 +55,9 @@ export function createInitialState(terrainHeight: TerrainHeight = islandTerrainH
 		phase: 'ground',
 		onGround: true,
 		flapsDown: false,
+		stalled: false,
+		stabilityAssist: true,
+		verticalSpeed: 0,
 	}
 }
 
@@ -43,8 +68,47 @@ function moveTowards(current: number, target: number, maxDelta: number): number 
 	return Math.max(target, current - maxDelta)
 }
 
-function dragAccel(speed: number): number {
-	return 0.002 * speed * speed + 0.01 * speed
+export function stallSpeedKnotsFor(flapsDown: boolean, roll: number): number {
+	const base = flapsDown ? STALL_SPEED_FLAPS_DOWN_KNOTS : STALL_SPEED_KNOTS
+	return base / Math.sqrt(Math.max(0.3, Math.cos(roll)))
+}
+
+function stallAlphaFor(flapsDown: boolean): number {
+	return flapsDown ? STALL_ALPHA_FLAPS_DOWN_RAD : STALL_ALPHA_RAD
+}
+
+function clMaxFor(flapsDown: boolean): number {
+	return flapsDown ? CL_MAX_FLAPS_DOWN : CL_MAX
+}
+
+function stallSpeedMpsFor(flapsDown: boolean): number {
+	return (flapsDown ? STALL_SPEED_FLAPS_DOWN_KNOTS : STALL_SPEED_KNOTS) * MPS_PER_KNOT
+}
+
+function liftCoefficient(alpha: number, flapsDown: boolean): number {
+	const clMax = clMaxFor(flapsDown)
+	const stallAlpha = stallAlphaFor(flapsDown)
+	if (alpha <= stallAlpha) {
+		const slope = (clMax - CL_ZERO_ALPHA) / stallAlpha
+		return Math.max(0.05, CL_ZERO_ALPHA + slope * alpha)
+	}
+	return clMax * Math.max(0.55, 1 - (alpha - stallAlpha) * 1.5)
+}
+
+function flightPathAngle(verticalSpeed: number, speed: number): number {
+	return Math.atan2(verticalSpeed, Math.max(1, speed))
+}
+
+function groundEffectFactor(heightAboveGround: number): number {
+	if (heightAboveGround >= GROUND_EFFECT_HEIGHT_M) {
+		return 1
+	}
+	return 1 - GROUND_EFFECT_REDUCTION * Math.max(0, 1 - Math.max(0, heightAboveGround) / GROUND_EFFECT_HEIGHT_M)
+}
+
+function dragAccel(speed: number, cl: number, heightAboveGround: number, airborne: boolean): number {
+	const induced = INDUCED_DRAG_FACTOR * cl * cl * (airborne ? groundEffectFactor(heightAboveGround) : 1)
+	return DRAG_SCALE * speed * speed * (CD_ZERO_LIFT + induced)
 }
 
 function groundPhase(previous: FlightPhase, speed: number, throttleUp: boolean): FlightPhase {
@@ -74,11 +138,32 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	}
 	const onGround = state.onGround
 	const flapsDown = input.flapsDown
-	const stallSpeedMps = (flapsDown ? STALL_SPEED_FLAPS_DOWN_KNOTS : STALL_SPEED_KNOTS) * MPS_PER_KNOT
-	const pitchTarget = onGround && state.speed < ROTATION_SPEED_MPS ? 0 : input.pitch * MAX_PITCH_RAD
-	const rollTarget = onGround ? 0 : input.roll * MAX_ROLL_RAD
-	const pitch = moveTowards(state.pitch, pitchTarget, PITCH_RATE_RAD_S * dt)
-	const roll = moveTowards(state.roll, rollTarget, ROLL_RATE_RAD_S * dt)
+	const stabilityAssist = input.stabilityAssist
+	const stallAlpha = stallAlphaFor(flapsDown)
+	const stallSpeedMps = stallSpeedMpsFor(flapsDown)
+	const previousAlpha = state.pitch - flightPathAngle(state.verticalSpeed, state.speed)
+	const stalled = !onGround && (previousAlpha > stallAlpha || (state.stalled && previousAlpha > stallAlpha - 0.1))
+	if (stalled && !state.stalled) {
+		events.push({ type: 'stalled' })
+	}
+	if (!stalled && state.stalled && !onGround) {
+		events.push({ type: 'stall-recovered' })
+	}
+	let pitchTarget = input.pitch * MAX_PITCH_RAD
+	if (stalled) {
+		pitchTarget = STALL_NOSE_DROP_RAD
+	}
+	let rollTarget = onGround ? 0 : input.roll * MAX_ROLL_RAD
+	if (stabilityAssist && !onGround && !stalled) {
+		const deflection = Math.max(Math.abs(input.pitch), Math.abs(input.roll))
+		const assist = 1 - deflection
+		pitchTarget *= 1 - STABILITY_TARGET_PULL * assist
+		rollTarget *= 1 - STABILITY_TARGET_PULL * assist
+	}
+	const pitchRate = !onGround && input.pitch === 0 ? (stabilityAssist ? STABILITY_PITCH_RATE_RAD_S : PASSIVE_PITCH_RATE_RAD_S) : PITCH_RATE_RAD_S
+	const rollRate = !onGround && input.roll === 0 ? (stabilityAssist ? STABILITY_ROLL_RATE_RAD_S : PASSIVE_ROLL_RATE_RAD_S) : ROLL_RATE_RAD_S
+	const pitch = moveTowards(state.pitch, pitchTarget, pitchRate * dt)
+	const roll = moveTowards(state.roll, rollTarget, rollRate * dt)
 	let yaw = state.yaw
 	if (onGround) {
 		if (input.roll !== 0 && state.speed > 0.5) {
@@ -87,44 +172,59 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	} else {
 		yaw += Math.sin(roll) * TURN_RATE_RAD_S * dt
 	}
+	const alpha = pitch - flightPathAngle(state.verticalSpeed, state.speed)
+	const cl = liftCoefficient(alpha, flapsDown)
+	const heightAboveGround = state.position.y - terrainHeight(state.position.x, state.position.z)
 	const thrust = throttle * MAX_THRUST_ACCEL * Math.max(0, 1 - state.speed / THRUST_FALLOFF_SPEED_MPS)
-	let accel = thrust - dragAccel(state.speed)
+	let accel = thrust - dragAccel(state.speed, cl, heightAboveGround, !onGround)
+	if (!onGround && state.speed > SOFT_CAP_KNOTS * MPS_PER_KNOT) {
+		accel -= SOFT_CAP_DRAG * (state.speed - SOFT_CAP_KNOTS * MPS_PER_KNOT)
+	}
 	if (onGround) {
 		accel -= ROLLING_RESISTANCE_MPS2
 		if (input.brake) {
 			accel -= BRAKE_ACCEL_MPS2
 		}
 	}
-	const speed = Math.max(0, state.speed + accel * dt)
+	const speedUnclamped = Math.max(0, state.speed + accel * dt)
+	const speed = onGround ? speedUnclamped : Math.min(speedUnclamped, HARD_CAP_KNOTS * MPS_PER_KNOT)
 	let phase: FlightPhase = state.phase
 	let ground = onGround
+	let liftoff = false
 	if (onGround && speed >= ROTATION_SPEED_MPS && input.pitch > 0.3) {
 		ground = false
+		liftoff = true
 		phase = 'airborne'
 		events.push({ type: 'liftoff' })
 	} else if (onGround) {
 		phase = groundPhase(state.phase, speed, input.throttleUp)
 	}
-	let verticalSpeed = 0
-	if (!ground) {
+	let verticalSpeed = state.verticalSpeed
+	if (liftoff) {
 		verticalSpeed = speed * Math.sin(pitch)
-		if (speed < stallSpeedMps) {
-			verticalSpeed -= (stallSpeedMps - speed) * 0.5
-		}
 	}
-	const cosPitch = Math.cos(pitch)
-	const forwardX = Math.sin(yaw) * cosPitch
-	const forwardZ = -Math.cos(yaw) * cosPitch
-	const nextX = state.position.x + forwardX * speed * dt
-	const nextZ = state.position.z + forwardZ * speed * dt
+	if (!ground) {
+		const liftRatio = (cl / clMaxFor(flapsDown)) * (speed / stallSpeedMps) ** 2
+		const verticalAccel = GRAVITY_MPS2 * (liftRatio * Math.cos(roll) - 1) - VERTICAL_DAMPING * verticalSpeed
+		verticalSpeed = Math.max(-30, Math.min(30, verticalSpeed + verticalAccel * dt))
+	}
+	const gamma = flightPathAngle(verticalSpeed, speed)
+	const cosGamma = Math.cos(gamma)
+	const nextX = state.position.x + Math.sin(yaw) * speed * cosGamma * dt
+	const nextZ = state.position.z + -Math.cos(yaw) * speed * cosGamma * dt
 	let nextPosition = {
 		x: nextX,
 		y: ground ? terrainHeight(nextX, nextZ) : state.position.y + verticalSpeed * dt,
 		z: nextZ,
 	}
-	if (!ground) {
+	if (liftoff) {
 		const groundHeight = terrainHeight(nextPosition.x, nextPosition.z)
-		if (verticalSpeed < 0 && nextPosition.y <= groundHeight) {
+		if (nextPosition.y < groundHeight) {
+			nextPosition = { ...nextPosition, y: groundHeight }
+		}
+	} else if (!ground) {
+		const groundHeight = terrainHeight(nextPosition.x, nextPosition.z)
+		if (verticalSpeed < -1 && nextPosition.y <= groundHeight) {
 			if (groundHeight < -1) {
 				return { state: createInitialState(terrainHeight), events: [{ type: 'crashed', reason: 'sea' }] }
 			}
@@ -132,6 +232,7 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
 			events.push({ type: 'landed', sinkRateMps: verticalSpeed, speedKnots: speed / MPS_PER_KNOT })
+			verticalSpeed = 0
 		}
 	}
 	return {
@@ -145,6 +246,9 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			phase,
 			onGround: ground,
 			flapsDown,
+			stalled: ground ? false : stalled,
+			stabilityAssist,
+			verticalSpeed: ground ? 0 : verticalSpeed,
 		},
 		events,
 	}

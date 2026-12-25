@@ -18,6 +18,7 @@ export function createSimStore(terrainHeight: TerrainHeight): SimStore {
 			brake: false,
 			reset: false,
 			flapsDown: false,
+			stabilityAssist: true,
 		},
 		terrainHeight,
 	}

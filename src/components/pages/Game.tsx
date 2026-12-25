@@ -33,6 +33,7 @@ export function Game() {
 		const pressed = new Set<string>()
 		let pendingReset = false
 		let flapsDown = false
+		let stabilityAssist = true
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
 			const input = store.input
@@ -52,6 +53,10 @@ export function Game() {
 			if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
 				flapsDown = !flapsDown
 				store.input.flapsDown = flapsDown
+			}
+			if ((event.key === 't' || event.key === 'T') && !event.repeat) {
+				stabilityAssist = !stabilityAssist
+				store.input.stabilityAssist = stabilityAssist
 			}
 			pressed.add(event.key)
 			applyKeys()
@@ -79,12 +84,16 @@ export function Game() {
 				pendingReset = false
 				flapsDown = false
 				store.input.flapsDown = false
+				stabilityAssist = true
+				store.input.stabilityAssist = true
 			}
 			const events = stepSimStore(store, dt)
 			store.input.reset = false
 			if (events.some((event) => event.type === 'crashed')) {
 				flapsDown = false
 				store.input.flapsDown = false
+				stabilityAssist = true
+				store.input.stabilityAssist = true
 			}
 			scene.render(store.state, dt)
 			snapshotTimer += dt
