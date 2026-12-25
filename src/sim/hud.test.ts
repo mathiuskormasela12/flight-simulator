@@ -16,6 +16,8 @@ function state(patch: Partial<SimState> = {}): SimState {
 		stalled: false,
 		stabilityAssist: true,
 		verticalSpeed: 0,
+		lastLanding: null,
+		landedElapsedS: 0,
 		...patch,
 	}
 }
@@ -70,5 +72,22 @@ describe('deriveHudSnapshot', () => {
 
 	it('passes Stability Assist state through', () => {
 		expect(deriveHudSnapshot(state({ stabilityAssist: false })).stabilityAssist).toBe(false)
+	})
+})
+
+describe('deriveHudSnapshot last landing', () => {
+	it('exposes the last landing with a display name', () => {
+		const snapshot = deriveHudSnapshot(state({
+			phase: 'landed',
+			onGround: true,
+			lastLanding: { stripId: 'grass-2', rating: 'Good', sinkRateMps: -3.4, speedKnots: 58 },
+		}))
+		expect(snapshot.phase).toBe('landed')
+		expect(snapshot.lastLanding).toEqual({ stripLabel: 'Grass Strip 2', rating: 'Good', sinkRateMps: -3.4, speedKnots: 58 })
+	})
+
+	it('labels an Open Field landing and passes null when there is no landing yet', () => {
+		expect(deriveHudSnapshot(state({ lastLanding: { stripId: null, rating: 'Hard', sinkRateMps: -3, speedKnots: 55 } })).lastLanding?.stripLabel).toBe('Open Field')
+		expect(deriveHudSnapshot(state()).lastLanding).toBeNull()
 	})
 })
