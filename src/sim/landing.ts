@@ -1,6 +1,6 @@
 import { distanceFromStrip, STRIPS } from './terrain'
 import type { StripDefinition } from './terrain'
-import type { LandingRating } from './types'
+import type { LandingRating, StripId } from './types'
 
 export const LANDING_RADIUS_M = 30
 export const PERFECT_SINK_MPS = 2.5
@@ -22,9 +22,9 @@ export type NearestStrip = {
 	distanceM: number
 }
 
-export function nearestStrip(x: number, z: number, strips: readonly StripDefinition[] = STRIPS): NearestStrip | null {
+export function nearestStrip(x: number, z: number): NearestStrip | null {
 	let best: NearestStrip | null = null
-	for (const strip of strips) {
+	for (const strip of STRIPS) {
 		const distanceM = distanceFromStrip(x, z, strip)
 		if (distanceM <= LANDING_RADIUS_M && (best === null || distanceM < best.distanceM)) {
 			best = { strip, distanceM }
@@ -51,15 +51,12 @@ export function rateLanding({ sinkRateMps, pitch, pitchInput, stripDistanceM }: 
 	return 'Good'
 }
 
-export function stripDisplayName(stripId: 'main' | 'grass-1' | 'grass-2' | null): string {
-	if (stripId === 'main') {
-		return 'Main Strip'
-	}
-	if (stripId === 'grass-1') {
-		return 'Grass Strip 1'
-	}
-	if (stripId === 'grass-2') {
-		return 'Grass Strip 2'
-	}
-	return 'Open Field'
+const STRIP_DISPLAY_NAMES: Record<StripId, string> = {
+	main: 'Main Strip',
+	'grass-1': 'Grass Strip 1',
+	'grass-2': 'Grass Strip 2',
+}
+
+export function stripDisplayName(stripId: StripId | null): string {
+	return stripId === null ? 'Open Field' : STRIP_DISPLAY_NAMES[stripId]
 }

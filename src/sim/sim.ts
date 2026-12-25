@@ -270,26 +270,11 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			ground = true
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
-			events.push({ type: 'landed', stripId: lastLanding.stripId, rating, sinkRateMps: verticalSpeed, speedKnots: lastLanding.speedKnots })
+			events.push({ type: 'landed', ...lastLanding })
 			speed = 0
 			verticalSpeed = 0
 			return {
-				state: {
-					position: nextPosition,
-					speed,
-					pitch: 0,
-					roll: 0,
-					yaw,
-					throttle,
-					phase,
-					onGround: true,
-					flapsDown,
-					stalled: false,
-					stabilityAssist,
-					verticalSpeed: 0,
-					lastLanding,
-					landedElapsedS: 0,
-				},
+				state: { ...state, position: nextPosition, speed: 0, pitch: 0, roll: 0, phase, onGround: true, stalled: false, verticalSpeed: 0, lastLanding, landedElapsedS: 0 },
 				events,
 			}
 		}
