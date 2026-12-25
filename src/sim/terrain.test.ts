@@ -29,8 +29,8 @@ describe('islandTerrainHeight', () => {
 		for (const strip of STRIPS) {
 			const padHeight = islandTerrainHeight(strip.x, strip.z)
 			const localToWorld = (localX: number, localZ: number): [number, number] => [
-				strip.x + localX * Math.cos(strip.rotation) - localZ * Math.sin(strip.rotation),
-				strip.z + localX * Math.sin(strip.rotation) + localZ * Math.cos(strip.rotation),
+				strip.x + localX * Math.cos(strip.rotation) + localZ * Math.sin(strip.rotation),
+				strip.z - localX * Math.sin(strip.rotation) + localZ * Math.cos(strip.rotation),
 			]
 			const samples = [
 				localToWorld(0, 0),
@@ -44,13 +44,6 @@ describe('islandTerrainHeight', () => {
 				expect(islandTerrainHeight(x, z)).toBe(padHeight)
 			}
 		}
-	})
-
-	it('is flat along a rotated Grass Strip', () => {
-		const strip = GRASS_STRIPS[0]
-		const padHeight = islandTerrainHeight(strip.x, strip.z)
-		expect(islandTerrainHeight(strip.x + strip.length / 2, strip.z)).toBe(padHeight)
-		expect(islandTerrainHeight(strip.x - strip.length / 2, strip.z)).toBe(padHeight)
 	})
 
 	it('rises off each flattened pad', () => {
@@ -72,7 +65,7 @@ describe('islandTerrainHeight', () => {
 		const beyondEnd = strip.length / 2 + 10
 		expect(
 			distanceFromStrip(
-				strip.x - beyondEnd * Math.sin(strip.rotation),
+				strip.x + beyondEnd * Math.sin(strip.rotation),
 				strip.z + beyondEnd * Math.cos(strip.rotation),
 				strip,
 			),

@@ -61,18 +61,19 @@ function buildStripMarkings(strip: StripDefinition, group: THREE.Group): void {
 
 export function buildStrip(strip: StripDefinition, terrainHeight: TerrainHeight): THREE.Group {
 	const group = new THREE.Group()
-	const texture = strip.name === 'Main Strip' ? asphaltTexture(strip.length) : grassStripTexture(strip.length, strip.width)
+	const padHeight = terrainHeight(strip.x, strip.z)
+	const texture = strip.paved ? asphaltTexture(strip.length) : grassStripTexture(strip.length, strip.width)
 	const surface = new THREE.Mesh(
 		new THREE.PlaneGeometry(strip.width, strip.length),
-		new THREE.MeshStandardMaterial({ map: texture, roughness: strip.name === 'Main Strip' ? 0.95 : 1 }),
+		new THREE.MeshStandardMaterial({ map: texture, roughness: strip.paved ? 0.95 : 1 }),
 	)
 	surface.rotation.x = -Math.PI / 2
-	surface.position.y = terrainHeight(strip.x, strip.z) + 0.06
+	surface.position.y = padHeight + 0.06
 	surface.receiveShadow = true
 	group.add(surface)
-	if (strip.name === 'Main Strip') {
+	if (strip.paved) {
 		const markings = new THREE.Group()
-		markings.position.y = terrainHeight(strip.x, strip.z) + 0.06
+		markings.position.y = padHeight + 0.06
 		buildStripMarkings(strip, markings)
 		group.add(markings)
 	}
@@ -107,7 +108,13 @@ function buildHangar(x: number, z: number, terrainHeight: TerrainHeight, wallMat
 	const door = new THREE.Mesh(new THREE.BoxGeometry(8, 3.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.8 }))
 	door.position.set(0, 1.7, 7.05)
 	group.add(door)
-	group.position.set(x, terrainHeight(x, z), z)
+	const baseHeight = Math.min(
+		terrainHeight(x - 7, z - 6),
+		terrainHeight(x - 7, z + 6),
+		terrainHeight(x + 7, z - 6),
+		terrainHeight(x + 7, z + 6),
+	)
+	group.position.set(x, baseHeight - 0.3, z)
 	group.rotation.y = Math.PI / 2
 	return group
 }
@@ -156,7 +163,7 @@ export function buildAirportDressing(terrainHeight: TerrainHeight): THREE.Group 
 	const group = new THREE.Group()
 	const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.9 })
 	const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x7a4a32, roughness: 0.9 })
-	const sideX = MAIN_STRIP.x + MAIN_STRIP.width / 2 + 22
+	const sideX = MAIN_STRIP.x + MAIN_STRIP.width / 2 + 36
 	group.add(buildHangar(sideX, -60, terrainHeight, wallMaterial, roofMaterial))
 	group.add(buildHangar(sideX, 40, terrainHeight, wallMaterial, roofMaterial))
 	group.add(buildControlTower(sideX + 8, -10, terrainHeight))

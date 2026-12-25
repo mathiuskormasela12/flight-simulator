@@ -77,9 +77,15 @@ export function Game() {
 			if (pendingReset) {
 				store.input.reset = true
 				pendingReset = false
+				flapsDown = false
+				store.input.flapsDown = false
 			}
-			stepSimStore(store, dt)
+			const events = stepSimStore(store, dt)
 			store.input.reset = false
+			if (events.some((event) => event.type === 'crashed')) {
+				flapsDown = false
+				store.input.flapsDown = false
+			}
 			scene.render(store.state, dt)
 			snapshotTimer += dt
 			if (snapshotTimer >= SNAPSHOT_INTERVAL_S) {

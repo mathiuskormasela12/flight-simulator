@@ -34,7 +34,8 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	const sky = new Sky()
 	sky.scale.setScalar(4000)
 	const skyUniforms = sky.material.uniforms
-	skyUniforms.sunPosition.value.copy(sunsetSunDirection())
+	const sunDirection = sunsetSunDirection()
+	skyUniforms.sunPosition.value.copy(sunDirection)
 	skyUniforms.rayleigh.value = 2.2
 	skyUniforms.mieCoefficient.value = 0.021
 	skyUniforms.mieDirectionalG.value = 0.8
@@ -69,7 +70,6 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	scene.add(aircraft)
 	let elapsed = 0
 	let flapAngle = 0
-	const sunDirection = sunsetSunDirection()
 	const resize = () => {
 		const width = canvas.clientWidth || window.innerWidth
 		const height = canvas.clientHeight || window.innerHeight

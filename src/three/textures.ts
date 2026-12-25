@@ -31,17 +31,32 @@ function makeCanvasTexture(
 	return texture
 }
 
+function drawSpeckles(
+	context: CanvasRenderingContext2D,
+	random: () => number,
+	count: number,
+	shadeBase: number,
+	shadeRange: number,
+	redOffset: number,
+	greenOffset: number,
+	blueOffset: number,
+	height: number,
+	width = 2,
+): void {
+	for (let i = 0; i < count; i += 1) {
+		const shade = shadeBase + Math.floor(random() * shadeRange)
+		context.fillStyle = `rgb(${shade + redOffset}, ${shade + greenOffset}, ${shade + blueOffset})`
+		context.fillRect(Math.floor(random() * 256), Math.floor(random() * 256), width, height + Math.floor(random() * 3))
+	}
+}
+
 export function grassTexture(repeat: [number, number] = [160, 160]): THREE.CanvasTexture {
 	return makeCanvasTexture(
 		256,
 		(context, random) => {
 			context.fillStyle = '#b8c69a'
 			context.fillRect(0, 0, 256, 256)
-			for (let i = 0; i < 2600; i += 1) {
-				const shade = 150 + Math.floor(random() * 70)
-				context.fillStyle = `rgb(${shade - 25}, ${shade + 20}, ${shade - 60})`
-				context.fillRect(Math.floor(random() * 256), Math.floor(random() * 256), 2, 3 + Math.floor(random() * 3))
-			}
+			drawSpeckles(context, random, 2600, 150, 70, -25, 20, -60, 3)
 		},
 		repeat,
 		11,
@@ -54,11 +69,7 @@ export function grassStripTexture(stripLength: number, stripWidth: number): THRE
 		(context, random) => {
 			context.fillStyle = '#a9b98c'
 			context.fillRect(0, 0, 256, 256)
-			for (let i = 0; i < 3200; i += 1) {
-				const shade = 140 + Math.floor(random() * 60)
-				context.fillStyle = `rgb(${shade - 20}, ${shade + 25}, ${shade - 55})`
-				context.fillRect(Math.floor(random() * 256), Math.floor(random() * 256), 1, 4 + Math.floor(random() * 4))
-			}
+			drawSpeckles(context, random, 3200, 140, 60, -20, 25, -55, 4, 1)
 			context.fillStyle = 'rgba(70, 90, 50, 0.35)'
 			for (let i = 0; i < 24; i += 1) {
 				context.beginPath()
@@ -77,11 +88,7 @@ export function asphaltTexture(stripLength: number): THREE.CanvasTexture {
 		(context, random) => {
 			context.fillStyle = '#565b63'
 			context.fillRect(0, 0, 256, 256)
-			for (let i = 0; i < 3200; i += 1) {
-				const shade = 70 + Math.floor(random() * 40)
-				context.fillStyle = `rgb(${shade}, ${shade + 3}, ${shade + 6})`
-				context.fillRect(Math.floor(random() * 256), Math.floor(random() * 256), 2, 2)
-			}
+			drawSpeckles(context, random, 3200, 70, 40, 0, 3, 6, 2)
 			for (let i = 0; i < 14; i += 1) {
 				context.fillStyle = 'rgba(30, 32, 36, 0.25)'
 				context.beginPath()

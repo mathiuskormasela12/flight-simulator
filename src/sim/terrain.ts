@@ -2,6 +2,7 @@ import type { TerrainHeight } from './types'
 
 export type StripDefinition = {
 	name: 'Main Strip' | 'Grass Strip'
+	paved: boolean
 	x: number
 	z: number
 	length: number
@@ -12,6 +13,7 @@ export type StripDefinition = {
 
 export const MAIN_STRIP: StripDefinition = {
 	name: 'Main Strip',
+	paved: true,
 	x: 0,
 	z: 0,
 	length: 400,
@@ -21,8 +23,8 @@ export const MAIN_STRIP: StripDefinition = {
 }
 
 export const GRASS_STRIPS: readonly StripDefinition[] = [
-	{ name: 'Grass Strip', x: -450, z: -350, length: 260, width: 18, rotation: Math.PI / 2 },
-	{ name: 'Grass Strip', x: 520, z: 380, length: 260, width: 18, rotation: -0.5 },
+	{ name: 'Grass Strip', paved: false, x: -450, z: -350, length: 260, width: 18, rotation: Math.PI / 2 },
+	{ name: 'Grass Strip', paved: false, x: 520, z: 380, length: 260, width: 18, rotation: -0.5 },
 ]
 
 export const STRIPS: readonly StripDefinition[] = [MAIN_STRIP, ...GRASS_STRIPS]
@@ -38,7 +40,7 @@ function hillHeight(x: number, z: number): number {
 }
 
 function stripPadHeight(strip: StripDefinition): number {
-	return strip.name === 'Main Strip' ? 0 : hillHeight(strip.x, strip.z)
+	return strip.paved ? 0 : hillHeight(strip.x, strip.z)
 }
 
 function stripLocalCoordinates(strip: StripDefinition, x: number, z: number): { localX: number; localZ: number } {
@@ -47,8 +49,8 @@ function stripLocalCoordinates(strip: StripDefinition, x: number, z: number): { 
 	const cos = Math.cos(strip.rotation)
 	const sin = Math.sin(strip.rotation)
 	return {
-		localX: dx * cos + dz * sin,
-		localZ: -dx * sin + dz * cos,
+		localX: dx * cos - dz * sin,
+		localZ: dx * sin + dz * cos,
 	}
 }
 
@@ -69,10 +71,10 @@ function smoothstep(t: number): number {
 
 export const islandTerrainHeight: TerrainHeight = (x, z) => {
 	for (const strip of STRIPS) {
-		if (distanceFromStrip(x, z, strip) === 0) {
+		const distanceFromPad = distanceFromStrip(x, z, strip)
+		if (distanceFromPad === 0) {
 			return stripPadHeight(strip)
 		}
-		const distanceFromPad = distanceFromStrip(x, z, strip)
 		if (distanceFromPad < 30) {
 			const padHeight = stripPadHeight(strip)
 			return padHeight + (hillHeight(x, z) - padHeight) * smoothstep(distanceFromPad / 30)
