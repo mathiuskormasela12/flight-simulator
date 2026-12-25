@@ -18,6 +18,9 @@ export type SimState = {
 	phase: FlightPhase
 	onGround: boolean
 	flapsDown: boolean
+	stalled: boolean
+	stabilityAssist: boolean
+	verticalSpeed: number
 }
 
 export type ControlInput = {
@@ -28,12 +31,15 @@ export type ControlInput = {
 	brake: boolean
 	reset: boolean
 	flapsDown: boolean
+	stabilityAssist: boolean
 }
 
 export type TerrainHeight = (x: number, z: number) => number
 
 export type SimEvent =
 	| { type: 'liftoff' }
+	| { type: 'stalled' }
+	| { type: 'stall-recovered' }
 	| { type: 'landed'; sinkRateMps: number; speedKnots: number }
 	| { type: 'crashed'; reason: 'sea' }
 	| { type: 'reset' }

@@ -33,6 +33,7 @@ export function Game() {
 		const pressed = new Set<string>()
 		let pendingReset = false
 		let flapsDown = false
+		let stabilityAssist = true
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
 			const input = store.input
@@ -41,6 +42,10 @@ export function Game() {
 			input.brake = pressed.has(' ')
 			input.pitch = (anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)
 			input.roll = (anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)
+		}
+		const resetFlaps = () => {
+			flapsDown = false
+			store.input.flapsDown = false
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
@@ -52,6 +57,10 @@ export function Game() {
 			if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
 				flapsDown = !flapsDown
 				store.input.flapsDown = flapsDown
+			}
+			if ((event.key === 't' || event.key === 'T') && !event.repeat) {
+				stabilityAssist = !stabilityAssist
+				store.input.stabilityAssist = stabilityAssist
 			}
 			pressed.add(event.key)
 			applyKeys()
@@ -77,14 +86,12 @@ export function Game() {
 			if (pendingReset) {
 				store.input.reset = true
 				pendingReset = false
-				flapsDown = false
-				store.input.flapsDown = false
+				resetFlaps()
 			}
 			const events = stepSimStore(store, dt)
 			store.input.reset = false
 			if (events.some((event) => event.type === 'crashed')) {
-				flapsDown = false
-				store.input.flapsDown = false
+				resetFlaps()
 			}
 			scene.render(store.state, dt)
 			snapshotTimer += dt

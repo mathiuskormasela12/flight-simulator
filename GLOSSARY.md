@@ -17,19 +17,27 @@ The pilot's control of engine power, from idle to full.
 _Avoid_: Power, speed control
 
 **Stall**:
-The flight condition below stall speed where lift is insufficient and the nose drops with a warning.
+The flight condition where the angle of attack exceeds the wing's critical angle and lift breaks down, with a warning and a nose-drop tendency. It can occur above stall speed when the angle of attack is too high, and stall speed rises in a banked turn.
 _Avoid_: Crash, spin
 
 **Flare**:
 The final nose-up input just before touchdown, easing the descent onto a **Strip**.
 _Avoid_: Pull-up
 
+**Ground Effect**:
+The reduction of induced drag and boost of lift when the **Aircraft** flies close above terrain, making flares float.
+_Avoid_: Hover
+
+**Overspeed**:
+Flying above the soft speed cap (about 135–140 knots), which warns and resists further acceleration, with a hard cap at 163 knots.
+_Avoid_: Over-speed, redline
+
 **Flaps**:
 Wing trailing-edge surfaces toggled with F that lower the stall speed when down, aiding gentle approaches and Landings.
 _Avoid_: Slats
 
 **Stability Assist**:
-A gentle aid that levels the **Aircraft** when the pilot lets go of the controls.
+A gentle aid that levels the **Aircraft** when the pilot lets go of the controls, weakening while the controls are deflected. Toggleable with T, default on; switching it off leaves the **Aircraft** holding its attitude.
 _Avoid_: Autopilot, auto-level
 
 **Takeoff Roll**:

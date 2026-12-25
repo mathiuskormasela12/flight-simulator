@@ -46,6 +46,12 @@ export function Hud() {
 					{snapshot.stallWarning && (
 						<p className="animate-pulse rounded-full bg-red-500/90 px-4 py-1 text-sm font-black tracking-widest">⚠ STALL</p>
 					)}
+					{snapshot.overspeedWarning && (
+						<p className="animate-pulse rounded-full bg-amber-500/90 px-4 py-1 text-sm font-black tracking-widest">⚠ OVERSPEED</p>
+					)}
+					<p className="rounded-full border border-white/25 bg-slate-950/45 px-4 py-1.5 text-xs font-semibold backdrop-blur-md">
+						Stability Assist {snapshot.stabilityAssist ? 'ON' : 'OFF'} · T toggle
+					</p>
 					<p className="rounded-full border border-white/25 bg-slate-950/45 px-4 py-1.5 text-xs font-semibold backdrop-blur-md">
 						Shift / Ctrl throttle · W/S pitch · A/D roll · Space brake · R reset
 					</p>
