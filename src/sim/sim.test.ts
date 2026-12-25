@@ -153,8 +153,8 @@ describe('flaps', () => {
 
 	it('raises the stall angle when flaps are down', () => {
 		const atStallAlpha: SimState = airborneState({ speed: 40, pitch: 0.3, verticalSpeed: 0 })
-		const withFlapsUp = stepSim(atStallAlpha, input({ flapsDown: false }), 0.05, flatTerrain)
-		const withFlapsDown = stepSim(atStallAlpha, input({ flapsDown: true }), 0.05, flatTerrain)
+		const withFlapsUp = stepSim(atStallAlpha, input({ flapsDown: false, pitch: 1 }), 0.05, flatTerrain)
+		const withFlapsDown = stepSim(atStallAlpha, input({ flapsDown: true, pitch: 1 }), 0.05, flatTerrain)
 		expect(withFlapsUp.state.stalled).toBe(true)
 		expect(withFlapsDown.state.stalled).toBe(false)
 	})
@@ -209,9 +209,9 @@ describe('stall by angle of attack', () => {
 	})
 
 	it('drops the nose while stalled despite pitch-up input', () => {
-		const highAlpha: SimState = airborneState({ speed: 60, pitch: 0.4, verticalSpeed: 0 })
-		const { state } = stepMany(highAlpha, input({ pitch: 1 }), 0.2)
-		expect(state.pitch).toBeLessThan(0.35)
+		const highAlpha: SimState = airborneState({ speed: 35, pitch: 0.4, verticalSpeed: 0 })
+		const { state } = stepMany(highAlpha, input({ pitch: 1 }), 0.35)
+		expect(state.pitch).toBeLessThan(0.25)
 	})
 
 	it('does not stall at low airspeed when the nose is down', () => {
@@ -234,6 +234,15 @@ describe('stall by angle of attack', () => {
 		expect(result.state.stalled).toBe(true)
 	})
 
+	it('stalls sooner in a banked turn than level at the same speed and input', () => {
+		const banked: SimState = airborneState({ speed: 28, pitch: 0.2, roll: 0.9, verticalSpeed: 0 })
+		const level: SimState = airborneState({ speed: 28, pitch: 0.2, roll: 0, verticalSpeed: 0 })
+		const bankedResult = stepMany(banked, input({ pitch: 1, roll: 1 }), 0.6)
+		const levelResult = stepMany(level, input({ pitch: 1, roll: 1 }), 0.6)
+		expect(bankedResult.state.stalled).toBe(true)
+		expect(levelResult.state.stalled).toBe(false)
+	})
+
 	it('raises the stall speed in a banked turn', () => {
 		expect(stallSpeedKnotsFor(false, Math.PI / 3)).toBeCloseTo(70.7, 0)
 		expect(stallSpeedKnotsFor(false, 0.6)).toBeGreaterThan(50)
@@ -244,9 +253,17 @@ describe('drag polar and thrust balance', () => {
 	it('holds about 110 knots in level flight at about 70% throttle', () => {
 		const cruise: SimState = airborneState({ speed: 110 * 0.514444, pitch: 0, verticalSpeed: 0, throttle: 0.7 })
 		const { state } = stepMany(cruise, input({}), 3)
-		expect(state.speed * (1 / 0.514444)).toBeGreaterThan(103)
-		expect(state.speed * (1 / 0.514444)).toBeLessThan(117)
-		expect(state.position.y).toBeGreaterThan(70)
+		expect(state.speed * (1 / 0.514444)).toBeGreaterThan(105)
+		expect(state.speed * (1 / 0.514444)).toBeLessThan(115)
+		expect(state.throttle).toBe(0.7)
+		expect(Math.abs(state.verticalSpeed)).toBeLessThan(2)
+		expect(state.position.y).toBeGreaterThan(80)
+	})
+
+	it('falls with airspeed: propeller thrust gains less at high speed', () => {
+		const slow = stepSim(airborneState({ speed: 30, throttle: 1 }), input({}), 0.05, flatTerrain).state
+		const fast = stepSim(airborneState({ speed: 90, throttle: 1 }), input({}), 0.05, flatTerrain).state
+		expect(slow.speed - 30).toBeGreaterThan(fast.speed - 90)
 	})
 
 	it('speeds up at full throttle and slows at idle throttle in level flight', () => {
@@ -265,7 +282,7 @@ describe('speed caps', () => {
 		expect(result.state.speed).toBeLessThanOrEqual(163 * 0.514444)
 	})
 
-	it('soft-caps speed above 135 knots with extra drag', () => {
+	it('soft-cap drag brings speed down from above 140 knots', () => {
 		const fast: SimState = airborneState({ speed: 78, throttle: 1 })
 		const { state } = stepMany(fast, input({}), 1)
 		expect(state.speed).toBeLessThan(78)
@@ -280,6 +297,20 @@ describe('Stability Assist', () => {
 		const unassisted = stepMany(tilted, input({ stabilityAssist: false }), 0.3).state
 		expect(Math.abs(assisted.pitch)).toBeLessThan(Math.abs(unassisted.pitch))
 		expect(Math.abs(assisted.roll)).toBeLessThan(Math.abs(unassisted.roll))
+	})
+
+	it('holds attitude when inputs are released with Stability Assist off', () => {
+		const tilted: SimState = airborneState({ pitch: 0.2, roll: -0.3 })
+		const { state } = stepMany(tilted, input({ stabilityAssist: false }), 0.3)
+		expect(state.pitch).toBeCloseTo(0.2, 5)
+		expect(state.roll).toBeCloseTo(-0.3, 5)
+	})
+
+	it('weakens while inputs are partially deflected', () => {
+		const tilted: SimState = airborneState({ pitch: 0.4, roll: 0 })
+		const assisted = stepMany(tilted, input({ stabilityAssist: true, pitch: 0.5 }), 0.6).state
+		const unassisted = stepMany(tilted, input({ stabilityAssist: false, pitch: 0.5 }), 0.6).state
+		expect(assisted.pitch).toBeLessThan(unassisted.pitch)
 	})
 
 	it('defaults to on and can be switched off', () => {
@@ -298,6 +329,14 @@ describe('ground effect', () => {
 		const lowResult = stepMany(low, input({}), 1).state
 		const highResult = stepMany(high, input({}), 1).state
 		expect(lowResult.speed).toBeGreaterThan(highResult.speed)
+	})
+
+	it('makes flares float: sink is less near the ground', () => {
+		const low: SimState = airborneState({ position: { x: 0, y: 1, z: 0 }, speed: 30, pitch: 0, throttle: 0.1 })
+		const high: SimState = airborneState({ position: { x: 0, y: 100, z: 0 }, speed: 30, pitch: 0, throttle: 0.1 })
+		const lowResult = stepMany(low, input({}), 1).state
+		const highResult = stepMany(high, input({}), 1).state
+		expect(lowResult.verticalSpeed).toBeGreaterThan(highResult.verticalSpeed)
 	})
 })
 

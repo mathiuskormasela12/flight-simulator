@@ -43,6 +43,10 @@ export function Game() {
 			input.pitch = (anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)
 			input.roll = (anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)
 		}
+		const resetFlaps = () => {
+			flapsDown = false
+			store.input.flapsDown = false
+		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
 				event.preventDefault()
@@ -82,18 +86,12 @@ export function Game() {
 			if (pendingReset) {
 				store.input.reset = true
 				pendingReset = false
-				flapsDown = false
-				store.input.flapsDown = false
-				stabilityAssist = true
-				store.input.stabilityAssist = true
+				resetFlaps()
 			}
 			const events = stepSimStore(store, dt)
 			store.input.reset = false
 			if (events.some((event) => event.type === 'crashed')) {
-				flapsDown = false
-				store.input.flapsDown = false
-				stabilityAssist = true
-				store.input.stabilityAssist = true
+				resetFlaps()
 			}
 			scene.render(store.state, dt)
 			snapshotTimer += dt

@@ -4,7 +4,6 @@ import { SOFT_CAP_KNOTS, stallSpeedKnotsFor } from './sim'
 
 export const KNOTS_PER_MPS = 1 / MPS_PER_KNOT
 export const FEET_PER_METER = 3.28084
-export const STALL_SPEED_KNOTS = 50
 export const STALL_WARNING_MARGIN_KNOTS = 3
 
 export type HudSnapshot = {
@@ -27,6 +26,7 @@ function toDegrees(radians: number): number {
 
 export function deriveHudSnapshot(state: SimState): HudSnapshot {
 	const airspeedKnots = Math.round(state.speed * KNOTS_PER_MPS)
+	const airspeedKnotsUnrounded = state.speed * KNOTS_PER_MPS
 	const stallKnots = stallSpeedKnotsFor(state.flapsDown, state.roll)
 	return {
 		airspeedKnots,
@@ -37,8 +37,8 @@ export function deriveHudSnapshot(state: SimState): HudSnapshot {
 		throttle: state.throttle,
 		phase: state.phase,
 		onGround: state.onGround,
-		stallWarning: !state.onGround && (state.stalled || airspeedKnots < stallKnots + STALL_WARNING_MARGIN_KNOTS),
-		overspeedWarning: !state.onGround && airspeedKnots >= SOFT_CAP_KNOTS,
+		stallWarning: !state.onGround && (state.stalled || airspeedKnotsUnrounded < stallKnots + STALL_WARNING_MARGIN_KNOTS),
+		overspeedWarning: !state.onGround && airspeedKnotsUnrounded >= SOFT_CAP_KNOTS,
 		stabilityAssist: state.stabilityAssist,
 	}
 }
