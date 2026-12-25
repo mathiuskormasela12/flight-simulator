@@ -1,4 +1,4 @@
-import { pitchLadderTicks, ROLL_TICKS } from '../molecules/tapeTicks'
+import { pitchLadderTicks, ROLL_TICKS } from './attitudeTicks'
 
 type Props = {
 	pitchDeg: number
@@ -51,8 +51,8 @@ export function AttitudeIndicator({ pitchDeg, rollDeg, size = 180 }: Props) {
 					)
 				})}
 			</g>
-			{ROLL_TICKS.flatMap((deg) => [-deg, deg].map((signed) => rollTickPosition(half, radius, signed))).map((tick, index) => (
-				<line key={index} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} stroke="#f8fafc" strokeWidth={2} />
+			{ROLL_TICKS.flatMap((deg) => [-deg, deg].map((signed) => ({ signed, ...rollTickPosition(half, radius, signed) }))).map((tick) => (
+				<line key={tick.signed} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} stroke="#f8fafc" strokeWidth={2} />
 			))}
 			<g transform={`translate(${half} ${half})`}>
 				<line x1={-36} y1={0} x2={-12} y2={0} stroke="#facc15" strokeWidth={3.5} />

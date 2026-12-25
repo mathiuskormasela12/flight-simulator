@@ -1,4 +1,4 @@
-import { headingTicks } from './tapeTicks'
+import { HEADING_HALF_ARC_DEG, headingTicks } from './tapeTicks'
 
 type Props = {
 	headingDeg: number
@@ -12,7 +12,7 @@ export function HeadingArc({ headingDeg }: Props) {
 				<div
 					key={tick.offsetDeg}
 					className="absolute top-1 flex flex-col items-center"
-					style={{ left: `${50 + (tick.offsetDeg / 140) * 100}%`, transform: 'translateX(-50%)' }}
+					style={{ left: `${50 + (tick.offsetDeg / (HEADING_HALF_ARC_DEG * 2)) * 100}%`, transform: 'translateX(-50%)' }}
 				>
 					<span className={`h-2 w-px bg-white ${tick.major ? 'bg-yellow-300' : 'opacity-60'}`} />
 					{tick.label !== null && <span className={`mt-0.5 text-xs font-bold tabular-nums ${tick.major ? 'text-yellow-300' : 'text-sky-100'}`}>{tick.label}</span>}

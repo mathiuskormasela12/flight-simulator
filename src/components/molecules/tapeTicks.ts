@@ -11,13 +11,15 @@ export type HeadingTick = {
 	label: string | null
 }
 
-export const ROLL_TICKS: readonly number[] = [10, 20, 30, 45, 60]
+export const AIRSPEED_HALF_WINDOW_KNOTS = 30
+export const ALTITUDE_HALF_WINDOW_FEET = 300
+export const HEADING_HALF_ARC_DEG = 70
 
 const HEADING_LABELS: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }
 
 function windowedTicks(current: number, halfWindow: number, step: number, majorStep: number, isRed: (value: number) => boolean): TapeTick[] {
-	const first = Math.ceil((current - halfWindow) / step) * step
-	const last = Math.floor((current + halfWindow) / step) * step
+	const first = Math.floor((current - halfWindow) / step) * step
+	const last = Math.ceil((current + halfWindow) / step) * step
 	const ticks: TapeTick[] = []
 	for (let value = first; value <= last; value += step) {
 		const tick: TapeTick = { value, major: value % majorStep === 0 }
@@ -30,17 +32,16 @@ function windowedTicks(current: number, halfWindow: number, step: number, majorS
 }
 
 export function airspeedTicks(currentKnots: number, hardCapKnots: number): TapeTick[] {
-	const ticks = windowedTicks(currentKnots, 30, 5, 10, (value) => value >= hardCapKnots)
-	return ticks.filter((tick) => tick.value >= 0)
+	return windowedTicks(currentKnots, AIRSPEED_HALF_WINDOW_KNOTS, 5, 10, (value) => value >= hardCapKnots).filter((tick) => tick.value >= 0)
 }
 
 export function altitudeTicks(currentFeet: number): TapeTick[] {
-	return windowedTicks(currentFeet, 300, 20, 100, () => false)
+	return windowedTicks(currentFeet, ALTITUDE_HALF_WINDOW_FEET, 20, 100, () => false)
 }
 
 export function headingTicks(currentHeadingDeg: number): HeadingTick[] {
 	const ticks: HeadingTick[] = []
-	for (let offsetDeg = -70; offsetDeg <= 70; offsetDeg += 10) {
+	for (let offsetDeg = -HEADING_HALF_ARC_DEG; offsetDeg <= HEADING_HALF_ARC_DEG; offsetDeg += 10) {
 		const value = ((currentHeadingDeg + offsetDeg) % 360 + 360) % 360
 		ticks.push({
 			value,
@@ -50,18 +51,4 @@ export function headingTicks(currentHeadingDeg: number): HeadingTick[] {
 		})
 	}
 	return ticks
-}
-
-export function pitchLadderTicks(): number[] {
-	const ticks = new Set<number>()
-	for (let deg = -60; deg <= 60; deg += 10) {
-		ticks.add(deg)
-	}
-	for (let deg = -55; deg <= 55; deg += 5) {
-		ticks.add(deg)
-	}
-	for (const deg of [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5]) {
-		ticks.add(deg)
-	}
-	return [...ticks].sort((a, b) => a - b)
 }

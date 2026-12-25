@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { airspeedTicks, altitudeTicks, headingTicks, pitchLadderTicks, ROLL_TICKS } from './tapeTicks'
+import { airspeedTicks, altitudeTicks, headingTicks } from './tapeTicks'
 
 describe('airspeedTicks', () => {
 	it('shows a 60-knot window in 5-knot steps with 10-knot majors', () => {
@@ -28,10 +28,17 @@ describe('altitudeTicks', () => {
 		expect(ticks.filter((tick) => tick.major).map((tick) => tick.value)).toEqual([200, 300, 400, 500, 600, 700, 800])
 	})
 
-	it('keeps the window anchored when the value is not a tick', () => {
+	it('guarantees the full 600-foot window when the value is not a tick', () => {
 		const ticks = altitudeTicks(328)
-		expect(ticks[0]?.value).toBe(40)
-		expect(ticks.at(-1)?.value).toBe(620)
+		expect(ticks[0]?.value).toBe(20)
+		expect(ticks.at(-1)?.value).toBe(640)
+	})
+
+	it('shows below-sea-level values', () => {
+		const ticks = altitudeTicks(-100)
+		expect(ticks[0]?.value).toBe(-400)
+		expect(ticks.at(-1)?.value).toBe(200)
+		expect(ticks.filter((tick) => tick.major).map((tick) => tick.value)).toEqual([-400, -300, -200, -100, 0, 100, 200])
 	})
 })
 
@@ -53,32 +60,17 @@ describe('headingTicks', () => {
 		expect(headingTicks(270).find((tick) => tick.offsetDeg === 0)?.label).toBe('W')
 	})
 
+	it('wraps the arc across north near 350 degrees', () => {
+		const ticks = headingTicks(350)
+		expect(ticks[0]?.value).toBe(280)
+		expect(ticks.at(-1)?.value).toBe(60)
+		expect(ticks.find((tick) => tick.offsetDeg === 10)?.value).toBe(0)
+		expect(ticks.find((tick) => tick.offsetDeg === 10)?.label).toBe('N')
+	})
+
 	it('labels east and south at their headings', () => {
 		expect(headingTicks(90).find((tick) => tick.offsetDeg === 0)?.label).toBe('E')
 		expect(headingTicks(180).find((tick) => tick.offsetDeg === 0)?.label).toBe('S')
 	})
 })
 
-describe('pitchLadderTicks', () => {
-	it('uses 10-degree majors, 5-degree minors and 2.5-degree ticks inside 20 degrees', () => {
-		const ticks = pitchLadderTicks()
-		expect(ticks).toContain(0)
-		expect(ticks).toContain(10)
-		expect(ticks).toContain(15)
-		expect(ticks).toContain(2.5)
-		expect(ticks).toContain(17.5)
-		expect(ticks).not.toContain(22.5)
-		expect(ticks).not.toContain(-22.5)
-		expect(ticks).toHaveLength(33)
-		expect(ticks).not.toContain(3.75)
-		expect(ticks).toEqual([...ticks].sort((a, b) => a - b))
-		expect(ticks[0]).toBe(-60)
-		expect(ticks.at(-1)).toBe(60)
-	})
-})
-
-describe('ROLL_TICKS', () => {
-	it('lists the G1000 roll tick angles', () => {
-		expect(ROLL_TICKS).toEqual([10, 20, 30, 45, 60])
-	})
-})

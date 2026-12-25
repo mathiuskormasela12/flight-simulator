@@ -53,7 +53,7 @@ export function Game() {
 			sim.input.flapsDown = false
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
+			if (event.key === 'Escape' && !event.repeat) {
 				store.set(pausedAtom, (prev) => !prev)
 				pressed.clear()
 				applyKeys()

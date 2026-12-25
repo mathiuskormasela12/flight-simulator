@@ -1,4 +1,5 @@
 import { useAtomValue, useSetAtom } from 'jotai'
+import { stripDisplayName } from '../../sim/landing'
 import type { LandingRating, StripId } from '../../sim/types'
 import { recordsAtom, screenAtom } from '../../state/atoms'
 import { SettingsPanel } from '../organisms/SettingsPanel'
@@ -22,7 +23,7 @@ export function MainMenu() {
 			</button>
 			{records.totalLandings > 0 && (
 				<p className="rounded-full border border-white/25 bg-slate-950/45 px-5 py-2 text-sm font-bold backdrop-blur-md">
-					{records.totalLandings} Landings{bestRatings.length > 0 && ` · Best: ${bestRatings.map(([strip, rating]) => `${strip}: ${rating}`).join(' · ')}`}
+					{records.totalLandings} Landings{bestRatings.length > 0 && ` · Best: ${bestRatings.map(([strip, rating]) => `${stripDisplayName(strip)}: ${rating}`).join(' · ')}`}
 				</p>
 			)}
 			<div className="w-full max-w-md">

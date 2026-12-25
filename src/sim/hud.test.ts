@@ -70,6 +70,11 @@ describe('deriveHudSnapshot', () => {
 		expect(deriveHudSnapshot(state({ speed: 110 * 0.514444 })).overspeedWarning).toBe(false)
 	})
 
+	it('raises the stall speed in a banked turn', () => {
+		expect(deriveHudSnapshot(state({ roll: 0.5 })).stallKnots).toBe(53)
+		expect(deriveHudSnapshot(state({ roll: 0 })).stallKnots).toBe(50)
+	})
+
 	it('passes Stability Assist state through', () => {
 		expect(deriveHudSnapshot(state({ stabilityAssist: false })).stabilityAssist).toBe(false)
 	})

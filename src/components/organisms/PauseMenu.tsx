@@ -3,6 +3,8 @@ import { useSetAtom } from 'jotai'
 import { pausedAtom, screenAtom } from '../../state/atoms'
 import { SettingsPanel } from './SettingsPanel'
 
+const SECONDARY_BUTTON_CLASS = 'rounded-full border border-white/40 bg-slate-950/50 px-8 py-3 font-bold text-white backdrop-blur-md transition hover:bg-slate-900/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-white'
+
 export function PauseMenu() {
 	const setPaused = useSetAtom(pausedAtom)
 	const setScreen = useSetAtom(screenAtom)
@@ -22,7 +24,7 @@ export function PauseMenu() {
 					type="button"
 					onClick={() => setShowSettings((prev) => !prev)}
 					aria-expanded={showSettings}
-					className="rounded-full border border-white/40 bg-slate-950/50 px-8 py-3 font-bold text-white backdrop-blur-md transition hover:bg-slate-900/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-white"
+					className={SECONDARY_BUTTON_CLASS}
 				>
 					Settings
 				</button>
@@ -33,7 +35,7 @@ export function PauseMenu() {
 						setPaused(false)
 						setScreen('menu')
 					}}
-					className="rounded-full border border-white/40 bg-slate-950/50 px-8 py-3 font-bold text-white backdrop-blur-md transition hover:bg-slate-900/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-white"
+					className={SECONDARY_BUTTON_CLASS}
 				>
 					Quit to Main Menu
 				</button>

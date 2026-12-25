@@ -73,6 +73,15 @@ describe('recordsAtom persistence', () => {
 		const store = createStore()
 		expect(store.get(createRecordsAtom(storage))).toEqual(DEFAULT_RECORDS)
 	})
+
+	it('falls back to defaults when a Strip key is missing or extra', () => {
+		const missing = memoryStorage()
+		missing.setItem('skybound:records:v1', JSON.stringify({ totalLandings: 2, bestRatingByStrip: { main: 'Good', 'grass-1': null } }))
+		expect(createStore().get(createRecordsAtom(missing))).toEqual(DEFAULT_RECORDS)
+		const extra = memoryStorage()
+		extra.setItem('skybound:records:v1', JSON.stringify({ totalLandings: 2, bestRatingByStrip: { main: 'Good', 'grass-1': null, 'grass-2': null, 'grass-3': 'Good' } }))
+		expect(createStore().get(createRecordsAtom(extra))).toEqual(DEFAULT_RECORDS)
+	})
 })
 
 describe('applyLandingToRecords', () => {

@@ -2,10 +2,17 @@ import { useEffect, useState } from 'react'
 import { useAtomValue } from 'jotai'
 import { recordsAtom } from '../../state/atoms'
 
+const HINTS_DURATION_MS = 15000
+
 export function FirstFlightHints() {
 	const records = useAtomValue(recordsAtom)
+	const [timedOut, setTimedOut] = useState(false)
 	const [dismissed, setDismissed] = useState(false)
-	const fading = records.totalLandings > 0
+	const fading = records.totalLandings > 0 || timedOut
+	useEffect(() => {
+		const timer = window.setTimeout(() => setTimedOut(true), HINTS_DURATION_MS)
+		return () => window.clearTimeout(timer)
+	}, [])
 	useEffect(() => {
 		if (!fading || dismissed) {
 			return
@@ -30,7 +37,7 @@ export function FirstFlightHints() {
 			<ul className="flex flex-col gap-1">
 				<li>Hold Shift for Throttle — rotate with W at 55 kt</li>
 				<li>W/S pitch · A/D roll · Space brake</li>
-				<li>F flaps · T Stability Assist · C camera</li>
+				<li>F flaps · T Stability Assist</li>
 				<li>R resets to the Main Strip · Esc pauses</li>
 			</ul>
 		</aside>
