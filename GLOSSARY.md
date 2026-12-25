@@ -24,6 +24,10 @@ _Avoid_: Crash, spin
 The final nose-up input just before touchdown, easing the descent onto a **Strip**.
 _Avoid_: Pull-up
 
+**Flaps**:
+Wing trailing-edge surfaces toggled with F that lower the stall speed when down, aiding gentle approaches and Landings.
+_Avoid_: Slats
+
 **Stability Assist**:
 A gentle aid that levels the **Aircraft** when the pilot lets go of the controls.
 _Avoid_: Autopilot, auto-level

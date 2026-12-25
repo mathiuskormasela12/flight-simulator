@@ -12,6 +12,7 @@ function state(patch: Partial<SimState> = {}): SimState {
 		throttle: 0.7,
 		phase: 'airborne',
 		onGround: false,
+		flapsDown: false,
 		...patch,
 	}
 }

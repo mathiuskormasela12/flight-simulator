@@ -11,6 +11,7 @@ const idleInput: ControlInput = {
 	throttleDown: false,
 	brake: false,
 	reset: false,
+	flapsDown: false,
 }
 
 function input(patch: Partial<ControlInput>): ControlInput {
@@ -38,6 +39,7 @@ function airborneState(patch: Partial<SimState> = {}): SimState {
 		throttle: 0.7,
 		phase: 'airborne',
 		onGround: false,
+		flapsDown: false,
 		...patch,
 	}
 }
@@ -97,6 +99,7 @@ describe('rotation and liftoff', () => {
 			throttle: 1,
 			phase: 'takeoff-roll',
 			onGround: true,
+			flapsDown: false,
 		}
 		const first = stepSim(justBelowRotation, input({ throttleUp: true, pitch: 1 }), 0.05, flatTerrain)
 		expect(first.events.map((event) => event.type)).toEqual(['liftoff'])
@@ -128,6 +131,28 @@ describe('rotation and liftoff', () => {
 		expect(state.phase).toBe('airborne')
 		expect(state.position.y).toBeGreaterThan(0)
 		expect(events.some((event) => event.type === 'liftoff')).toBe(true)
+	})
+})
+
+describe('flaps', () => {
+	it('starts with flaps up', () => {
+		expect(createInitialState(flatTerrain).flapsDown).toBe(false)
+	})
+
+	it('lowers the stall speed when flaps are down', () => {
+		const betweenStallSpeeds: SimState = airborneState({ speed: 24, pitch: 0 })
+		const withFlapsUp = stepMany(betweenStallSpeeds, input({ flapsDown: false }), 1)
+		const withFlapsDown = stepMany(betweenStallSpeeds, input({ flapsDown: true }), 1)
+		expect(withFlapsUp.state.position.y).toBeLessThan(100)
+		expect(withFlapsDown.state.position.y).toBe(100)
+		expect(withFlapsDown.state.flapsDown).toBe(true)
+	})
+
+	it('raises flaps again when the input releases', () => {
+		const lowered = stepSim(airborneState(), input({ flapsDown: true }), 0.05, flatTerrain).state
+		expect(lowered.flapsDown).toBe(true)
+		const raised = stepSim(lowered, input({ flapsDown: false }), 0.05, flatTerrain).state
+		expect(raised.flapsDown).toBe(false)
 	})
 })
 

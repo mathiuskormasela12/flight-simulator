@@ -1,12 +1,33 @@
 import type { TerrainHeight } from './types'
 
-export const MAIN_STRIP = {
+export type StripDefinition = {
+	name: 'Main Strip' | 'Grass Strip'
+	paved: boolean
+	x: number
+	z: number
+	length: number
+	width: number
+	rotation: number
+	startZ?: number
+}
+
+export const MAIN_STRIP: StripDefinition = {
+	name: 'Main Strip',
+	paved: true,
 	x: 0,
 	z: 0,
 	length: 400,
 	width: 24,
+	rotation: 0,
 	startZ: 150,
-} as const
+}
+
+export const GRASS_STRIPS: readonly StripDefinition[] = [
+	{ name: 'Grass Strip', paved: false, x: -450, z: -350, length: 260, width: 18, rotation: Math.PI / 2 },
+	{ name: 'Grass Strip', paved: false, x: 520, z: 380, length: 260, width: 18, rotation: -0.5 },
+]
+
+export const STRIPS: readonly StripDefinition[] = [MAIN_STRIP, ...GRASS_STRIPS]
 
 export const ISLAND_RADIUS = 900
 
@@ -18,25 +39,46 @@ function hillHeight(x: number, z: number): number {
 	)
 }
 
-export function distanceFromMainStrip(x: number, z: number): number {
-	const dx = Math.max(Math.abs(x - MAIN_STRIP.x) - MAIN_STRIP.width / 2, 0)
-	const dz = Math.max(Math.abs(z - MAIN_STRIP.z) - MAIN_STRIP.length / 2, 0)
+function stripPadHeight(strip: StripDefinition): number {
+	return strip.paved ? 0 : hillHeight(strip.x, strip.z)
+}
+
+function stripLocalCoordinates(strip: StripDefinition, x: number, z: number): { localX: number; localZ: number } {
+	const dx = x - strip.x
+	const dz = z - strip.z
+	const cos = Math.cos(strip.rotation)
+	const sin = Math.sin(strip.rotation)
+	return {
+		localX: dx * cos - dz * sin,
+		localZ: dx * sin + dz * cos,
+	}
+}
+
+export function distanceFromStrip(x: number, z: number, strip: StripDefinition): number {
+	const { localX, localZ } = stripLocalCoordinates(strip, x, z)
+	const dx = Math.max(Math.abs(localX) - strip.width / 2, 0)
+	const dz = Math.max(Math.abs(localZ) - strip.length / 2, 0)
 	return Math.hypot(dx, dz)
 }
 
-function onMainStrip(x: number, z: number, margin: number): boolean {
-	return Math.abs(x - MAIN_STRIP.x) <= MAIN_STRIP.width / 2 + margin && Math.abs(z - MAIN_STRIP.z) <= MAIN_STRIP.length / 2 + margin
+export function distanceFromMainStrip(x: number, z: number): number {
+	return distanceFromStrip(x, z, MAIN_STRIP)
+}
+
+function smoothstep(t: number): number {
+	return t * t * (3 - 2 * t)
 }
 
 export const islandTerrainHeight: TerrainHeight = (x, z) => {
-	if (onMainStrip(x, z, 0)) {
-		return 0
-	}
-	const distanceFromStrip = distanceFromMainStrip(x, z)
-	if (distanceFromStrip < 30) {
-		const t = distanceFromStrip / 30
-		const smooth = t * t * (3 - 2 * t)
-		return hillHeight(x, z) * smooth * 0.5
+	for (const strip of STRIPS) {
+		const distanceFromPad = distanceFromStrip(x, z, strip)
+		if (distanceFromPad === 0) {
+			return stripPadHeight(strip)
+		}
+		if (distanceFromPad < 30) {
+			const padHeight = stripPadHeight(strip)
+			return padHeight + (hillHeight(x, z) - padHeight) * smoothstep(distanceFromPad / 30)
+		}
 	}
 	const distance = Math.hypot(x, z)
 	if (distance >= ISLAND_RADIUS) {

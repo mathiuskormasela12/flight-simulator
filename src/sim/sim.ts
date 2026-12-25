@@ -6,7 +6,8 @@ const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
 const THROTTLE_DOWN_RATE = 0.8
 const ROTATION_SPEED_MPS = 28.3
-const STALL_SPEED_MPS = 25.7
+const STALL_SPEED_KNOTS = 50
+const STALL_SPEED_FLAPS_DOWN_KNOTS = 46
 const MAX_THRUST_ACCEL = 22
 const THRUST_FALLOFF_SPEED_MPS = 110
 const MAX_PITCH_RAD = 0.55
@@ -21,7 +22,7 @@ const MAX_DT_S = 0.05
 
 export function createInitialState(terrainHeight: TerrainHeight = islandTerrainHeight): SimState {
 	const x = MAIN_STRIP.x
-	const z = MAIN_STRIP.startZ
+	const z = MAIN_STRIP.startZ ?? MAIN_STRIP.z + MAIN_STRIP.length / 2 - 50
 	return {
 		position: { x, y: terrainHeight(x, z), z },
 		speed: 0,
@@ -31,6 +32,7 @@ export function createInitialState(terrainHeight: TerrainHeight = islandTerrainH
 		throttle: IDLE_THROTTLE,
 		phase: 'ground',
 		onGround: true,
+		flapsDown: false,
 	}
 }
 
@@ -71,6 +73,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 		throttle = Math.max(IDLE_THROTTLE, throttle - THROTTLE_DOWN_RATE * dt)
 	}
 	const onGround = state.onGround
+	const flapsDown = input.flapsDown
+	const stallSpeedMps = (flapsDown ? STALL_SPEED_FLAPS_DOWN_KNOTS : STALL_SPEED_KNOTS) * MPS_PER_KNOT
 	const pitchTarget = onGround && state.speed < ROTATION_SPEED_MPS ? 0 : input.pitch * MAX_PITCH_RAD
 	const rollTarget = onGround ? 0 : input.roll * MAX_ROLL_RAD
 	const pitch = moveTowards(state.pitch, pitchTarget, PITCH_RATE_RAD_S * dt)
@@ -104,8 +108,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	let verticalSpeed = 0
 	if (!ground) {
 		verticalSpeed = speed * Math.sin(pitch)
-		if (speed < STALL_SPEED_MPS) {
-			verticalSpeed -= (STALL_SPEED_MPS - speed) * 0.5
+		if (speed < stallSpeedMps) {
+			verticalSpeed -= (stallSpeedMps - speed) * 0.5
 		}
 	}
 	const cosPitch = Math.cos(pitch)
@@ -140,6 +144,7 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			throttle,
 			phase,
 			onGround: ground,
+			flapsDown,
 		},
 		events,
 	}
