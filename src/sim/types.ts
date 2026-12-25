@@ -17,6 +17,7 @@ export type SimState = {
 	throttle: number
 	phase: FlightPhase
 	onGround: boolean
+	flapsDown: boolean
 }
 
 export type ControlInput = {
@@ -26,6 +27,7 @@ export type ControlInput = {
 	throttleDown: boolean
 	brake: boolean
 	reset: boolean
+	flapsDown: boolean
 }
 
 export type TerrainHeight = (x: number, z: number) => number

@@ -32,6 +32,7 @@ export function Game() {
 		const scene = createGameScene(canvas, islandTerrainHeight)
 		const pressed = new Set<string>()
 		let pendingReset = false
+		let flapsDown = false
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
 			const input = store.input
@@ -47,6 +48,10 @@ export function Game() {
 			}
 			if ((event.key === 'r' || event.key === 'R') && !event.repeat) {
 				pendingReset = true
+			}
+			if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
+				flapsDown = !flapsDown
+				store.input.flapsDown = flapsDown
 			}
 			pressed.add(event.key)
 			applyKeys()
