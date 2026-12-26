@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useAtomValue, useStore } from 'jotai'
+import { FlightAudio } from '../../audio/audio'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
 import { applyLandingToRecords, cameraModeAtom, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
@@ -40,6 +41,8 @@ export function Game() {
 			sim.state.challengeCompleted = false
 		}
 		const scene = createGameScene(canvas, islandTerrainHeight)
+		const audio = new FlightAudio()
+		audio.setVolume(store.get(settingsAtom).volume)
 		const pressed = new Set<string>()
 		let pendingReset = false
 		let pendingCycleChallengeTarget = false
@@ -65,6 +68,7 @@ export function Game() {
 			sim.input.flapsDown = false
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
+			void audio.unlock()
 			if (event.key === 'Escape' && !event.repeat) {
 				store.set(pausedAtom, (prev) => !prev)
 				pressed.clear()
@@ -105,6 +109,7 @@ export function Game() {
 			applyKeys()
 		}
 		const onPointerDown = (event: PointerEvent) => {
+			void audio.unlock()
 			if (store.get(pausedAtom) || store.get(cameraModeAtom) !== 'orbit') {
 				return
 			}
@@ -162,11 +167,17 @@ export function Game() {
 			for (const event of events) {
 				if (event.type === 'landed') {
 					store.set(recordsAtom, (prev) => applyLandingToRecords(prev, event.stripId, event.rating))
+					audio.playLandingChime(event.rating)
+				}
+				if (event.type === 'crashed') {
+					audio.playCrashThud()
 				}
 				if (event.type === 'crashed' || event.type === 'reset') {
 					resetFlaps()
 				}
 			}
+			audio.setVolume(store.get(settingsAtom).volume)
+			audio.update(sim.state.throttle, sim.state.speed)
 			scene.render(sim.state, dt, store.get(cameraModeAtom), orbit)
 			snapshotTimer += dt
 			if (snapshotTimer >= SNAPSHOT_INTERVAL_S) {
@@ -184,6 +195,7 @@ export function Game() {
 			window.removeEventListener('keydown', onKeyDown)
 			window.removeEventListener('keyup', onKeyUp)
 			window.removeEventListener('blur', onBlur)
+			void audio.dispose()
 			scene.dispose()
 		}
 	}, [store])
