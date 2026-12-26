@@ -14,6 +14,13 @@ describe('simStore', () => {
 		expect(store.state.position.y).toBe(0)
 	})
 
+	it('seeds Stability Assist from the persisted setting', () => {
+		const store = createSimStore(flatTerrain, false)
+		expect(store.state.stabilityAssist).toBe(false)
+		expect(store.input.stabilityAssist).toBe(false)
+		expect(createSimStore(flatTerrain).state.stabilityAssist).toBe(true)
+	})
+
 	it('mutates state in place when stepped with input', () => {
 		const store = createSimStore(flatTerrain)
 		store.input.throttleUp = true
