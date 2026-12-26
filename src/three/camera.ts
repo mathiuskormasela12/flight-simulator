@@ -78,6 +78,16 @@ function forward(yaw: number, pitch: number): Vec3 {
 	return { x: Math.sin(yaw) * horizontal, y: Math.sin(pitch), z: -Math.cos(yaw) * horizontal }
 }
 
+export type SkyhopperOrientation = {
+	pitch: number
+	yaw: number
+	roll: number
+}
+
+export function skyhopperOrientation(pitch: number, roll: number, yaw: number): SkyhopperOrientation {
+	return { pitch, yaw: -yaw, roll: -roll }
+}
+
 function addScaled(origin: Vec3, direction: Vec3, distance: number): Vec3 {
 	return { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance }
 }
