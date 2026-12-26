@@ -20,6 +20,8 @@ export function createSimStore(terrainHeight: TerrainHeight, stabilityAssist = D
 			reset: false,
 			flapsDown: false,
 			stabilityAssist,
+			cycleChallengeTarget: false,
+			selectChallengeTarget: null,
 		},
 		terrainHeight,
 	}

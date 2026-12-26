@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSetAtom } from 'jotai'
 import { pausedAtom, screenAtom } from '../../state/atoms'
+import { ChallengePicker } from './ChallengePicker'
 import { SettingsPanel } from './SettingsPanel'
 
 const SECONDARY_BUTTON_CLASS = 'rounded-full border border-white/40 bg-slate-950/50 px-8 py-3 font-bold text-white backdrop-blur-md transition hover:bg-slate-900/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-white'
@@ -20,6 +21,7 @@ export function PauseMenu() {
 				>
 					Resume
 				</button>
+				<ChallengePicker />
 				<button
 					type="button"
 					onClick={() => setShowSettings((prev) => !prev)}

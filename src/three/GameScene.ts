@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
+import { challengeStrip } from '../sim/challenge'
 import { islandTerrainHeight, STRIPS } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import type { SimState } from '../sim/types'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
-import { buildAirportDressing, buildScenery, buildStrip, buildTerrain } from './world'
+import { buildAirportDressing, buildChallengeBeacon, buildScenery, buildStrip, buildTerrain } from './world'
 
 export type GameScene = {
 	render(state: SimState, dt: number): void
@@ -68,6 +69,10 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	scene.add(scenery)
 	const { group: aircraft, propeller, flapHinges } = buildSkyhopper()
 	scene.add(aircraft)
+	const beacon = buildChallengeBeacon()
+	scene.add(beacon)
+	const beaconBeam = beacon.getObjectByName('beacon-beam') as THREE.Mesh | undefined
+	const beaconRing = beacon.getObjectByName('beacon-ring') as THREE.Mesh | undefined
 	let elapsed = 0
 	let flapAngle = 0
 	const resize = () => {
@@ -82,6 +87,22 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	return {
 		render(state, dt) {
 			elapsed += dt
+			const targetStrip = challengeStrip(state.challengeTarget)
+			if (targetStrip !== null) {
+				beacon.visible = true
+				beacon.position.set(targetStrip.x, terrainHeight(targetStrip.x, targetStrip.z), targetStrip.z)
+				const beamMaterial = beaconBeam?.material as THREE.MeshBasicMaterial | undefined
+				if (beamMaterial) {
+					beamMaterial.opacity = 0.35 + 0.2 * (0.5 + 0.5 * Math.sin(elapsed * 3))
+				}
+				if (beaconRing) {
+					beaconRing.rotation.z += dt * 1.2
+					const pulse = 1 + 0.08 * Math.sin(elapsed * 3)
+					beaconRing.scale.set(pulse, pulse, 1)
+				}
+			} else {
+				beacon.visible = false
+			}
 			aircraft.position.set(state.position.x, state.position.y + 1.3, state.position.z)
 			aircraft.rotation.set(state.pitch, state.yaw, -state.roll)
 			propeller.rotation.z += dt * (4 + state.throttle * 28)
