@@ -4,6 +4,7 @@ import { deriveHudSnapshot } from '../sim/hud'
 import type { HudSnapshot } from '../sim/hud'
 import { createInitialState } from '../sim/sim'
 import type { StripId } from '../sim/types'
+import { DEFAULT_CAMERA_MODE } from '../three/camera'
 import type { CameraMode } from '../three/camera'
 import { isRecords, RECORDS_STORAGE_KEY, DEFAULT_RECORDS } from './records'
 import { isSettings, SETTINGS_STORAGE_KEY, DEFAULT_SETTINGS } from './settings'
@@ -27,7 +28,7 @@ export const pausedAtom = atom(false)
 
 export const pendingChallengeTargetAtom = atom<StripId | null>(null)
 
-export const cameraModeAtom = atom<CameraMode>('chase')
+export const cameraModeAtom = atom<CameraMode>(DEFAULT_CAMERA_MODE)
 
 export const hudSnapshotAtom = atom<HudSnapshot>(deriveHudSnapshot(createInitialState()))
 

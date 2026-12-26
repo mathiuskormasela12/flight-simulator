@@ -4,14 +4,14 @@ import { challengeStrip } from '../sim/challenge'
 import { islandTerrainHeight, STRIPS } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import type { SimState } from '../sim/types'
-import { cameraPlacement, DEFAULT_ORBIT } from './camera'
+import { cameraPlacement } from './camera'
 import type { CameraMode, OrbitAngles } from './camera'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
 import { buildAirportDressing, buildChallengeBeacon, buildScenery, buildStrip, buildTerrain } from './world'
 
 export type GameScene = {
-	render(state: SimState, dt: number, cameraMode?: CameraMode, orbit?: OrbitAngles): void
+	render(state: SimState, dt: number, cameraMode: CameraMode, orbit: OrbitAngles): void
 	dispose(): void
 }
 
@@ -121,7 +121,7 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 					cloud.position.x = -1800
 				}
 			}
-			const placement = cameraPlacement(cameraMode ?? 'chase', { position: { x: aircraft.position.x, y: aircraft.position.y, z: aircraft.position.z }, yaw: state.yaw, pitch: state.pitch }, orbit ?? DEFAULT_ORBIT)
+			const placement = cameraPlacement(cameraMode, { position: { x: aircraft.position.x, y: aircraft.position.y, z: aircraft.position.z }, yaw: state.yaw, pitch: state.pitch }, orbit)
 			const desired = new THREE.Vector3(placement.position.x, placement.position.y, placement.position.z)
 			if (cameraMode === 'chase') {
 				if (camera.position.distanceTo(desired) > 40) {

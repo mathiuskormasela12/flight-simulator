@@ -27,8 +27,8 @@ export type OrbitAngles = {
 
 export const ORBIT_MIN_ELEVATION = -0.25
 export const ORBIT_MAX_ELEVATION = 1.25
-export const ORBIT_RADIUS_M = 14
-export const ORBIT_DRAG_RADIANS_PER_PX = 0.005
+const ORBIT_RADIUS_M = 14
+const ORBIT_DRAG_RADIANS_PER_PX = 0.005
 
 export const DEFAULT_ORBIT: OrbitAngles = { azimuth: Math.PI, elevation: 0.18 }
 
@@ -54,8 +54,8 @@ const CHASE_DISTANCE_M = 11
 const CHASE_HEIGHT_M = 3.4
 const CHASE_LOOK_AHEAD_M = 12
 const CHASE_LOOK_HEIGHT_M = 1
-const HOOD_FORWARD_M = -1.5
-const HOOD_HEIGHT_M = 1.5
+const HOOD_FORWARD_M = 1
+const HOOD_HEIGHT_M = 1.8
 const HOOD_LOOK_AHEAD_M = 25
 
 function horizontalForward(yaw: number): Vec3 {
@@ -89,7 +89,7 @@ function hoodPlacement(pose: CameraPose): CameraPlacement {
 }
 
 function orbitPlacement(pose: CameraPose, orbit: OrbitAngles): CameraPlacement {
-	const angle = pose.yaw + orbit.azimuth
+	const angle = orbit.azimuth
 	const horizontal = Math.cos(orbit.elevation)
 	return {
 		position: {

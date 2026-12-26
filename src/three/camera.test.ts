@@ -70,7 +70,7 @@ describe('cameraPlacement', () => {
 
 	it('places Hood over the nose, looking forward along the pitch', () => {
 		const level = cameraPlacement('hood', pose(), DEFAULT_ORBIT)
-		expect(level.position).toEqual({ x: 100, y: 51.5, z: 201.5 })
+		expect(level.position).toEqual({ x: 100, y: 51.8, z: 199 })
 		expect(level.lookAt).toEqual({ x: 100, y: 50, z: 175 })
 		const pitched = cameraPlacement('hood', pose({ pitch: 0.3 }), DEFAULT_ORBIT)
 		expect(pitched.lookAt.y).toBeGreaterThan(pitched.position.y)
@@ -82,6 +82,10 @@ describe('cameraPlacement', () => {
 		expect(placement.position.y).toBeGreaterThan(50)
 		expect(placement.position.x).toBeCloseTo(100)
 		expect(placement.lookAt).toEqual({ x: 100, y: 50, z: 200 })
+	})
+
+	it('keeps the Orbit circle fixed to the drag angles regardless of heading', () => {
+		expect(cameraPlacement('orbit', pose({ yaw: Math.PI / 2 }), DEFAULT_ORBIT)).toEqual(cameraPlacement('orbit', pose({ yaw: 0 }), DEFAULT_ORBIT))
 	})
 
 	it('moves the Orbit camera around when the angles change', () => {
