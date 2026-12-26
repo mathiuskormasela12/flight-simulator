@@ -36,7 +36,7 @@ function flightForward(yaw: number, pitch: number): Vec {
 }
 
 function expectNoseToMatchForward(yaw: number, pitch: number, roll: number): void {
-	const nose = noseDirection(skyhopperOrientation(pitch, roll, yaw))
+	const nose = noseDirection(skyhopperOrientation({ pitch, roll, yaw }))
 	const expected = flightForward(yaw, pitch)
 	expect(nose.x).toBeCloseTo(expected.x, 10)
 	expect(nose.y).toBeCloseTo(expected.y, 10)
@@ -141,17 +141,17 @@ describe('skyhopperOrientation', () => {
 	})
 
 	it('raises the right wing when banking left', () => {
-		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation(0, -0.5, 0))
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: -0.5, yaw: 0 }))
 		expect(rightWing.y).toBeGreaterThan(0)
 	})
 
 	it('lowers the right wing when banking right', () => {
-		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation(0, 0.5, 0))
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: 0.5, yaw: 0 }))
 		expect(rightWing.y).toBeLessThan(0)
 	})
 
 	it('keeps the wings level when not banked', () => {
-		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation(0, 0, Math.PI / 2))
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: 0, yaw: Math.PI / 2 }))
 		expect(rightWing.y).toBeCloseTo(0, 10)
 	})
 })

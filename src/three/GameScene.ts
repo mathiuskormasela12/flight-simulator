@@ -105,7 +105,7 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 				beacon.visible = false
 			}
 			aircraft.position.set(state.position.x, state.position.y + 1.3, state.position.z)
-			const orientation = skyhopperOrientation(state.pitch, state.roll, state.yaw)
+			const orientation = skyhopperOrientation({ pitch: state.pitch, roll: state.roll, yaw: state.yaw })
 			aircraft.rotation.set(orientation.pitch, orientation.yaw, orientation.roll)
 			propeller.rotation.z += dt * (4 + state.throttle * 28)
 			const flapTarget = state.flapsDown ? 0.45 : 0

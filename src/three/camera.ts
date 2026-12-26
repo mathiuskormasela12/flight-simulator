@@ -84,8 +84,14 @@ export type SkyhopperOrientation = {
 	roll: number
 }
 
-export function skyhopperOrientation(pitch: number, roll: number, yaw: number): SkyhopperOrientation {
-	return { pitch, yaw: -yaw, roll: -roll }
+export type SkyhopperAttitude = {
+	pitch: number
+	roll: number
+	yaw: number
+}
+
+export function skyhopperOrientation(attitude: SkyhopperAttitude): SkyhopperOrientation {
+	return { pitch: attitude.pitch, yaw: -attitude.yaw, roll: -attitude.roll }
 }
 
 function addScaled(origin: Vec3, direction: Vec3, distance: number): Vec3 {
