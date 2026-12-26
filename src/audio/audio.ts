@@ -6,7 +6,6 @@ export type AudioParamLike = {
 	setTargetAtTime(value: number, startTime: number, timeConstant: number): void
 	setValueAtTime(value: number, startTime: number): void
 	exponentialRampToValueAtTime(value: number, endTime: number): void
-	linearRampToValueAtTime(value: number, endTime: number): void
 }
 
 export type OscillatorNodeLike = {
@@ -67,11 +66,11 @@ const WIND_MAX_GAIN = 0.6
 const ENGINE_GAIN = 0.12
 const WIND_FILTER_FREQUENCY_HZ = 600
 const WIND_BUFFER_SECONDS = 2
-export const ENGINE_SMOOTHING_S = 0.08
-export const WIND_SMOOTHING_S = 0.1
-export const VOLUME_SMOOTHING_S = 0.03
+const ENGINE_SMOOTHING_S = 0.08
+const WIND_SMOOTHING_S = 0.1
+const VOLUME_SMOOTHING_S = 0.03
 
-const CHIME_NOTES_HZ: Record<'Good' | 'Perfect', number[]> = {
+const CHIME_NOTES_HZ: Record<Exclude<LandingRating, 'Hard'>, number[]> = {
 	Good: [523.25, 783.99],
 	Perfect: [659.25, 987.77],
 }
@@ -88,12 +87,16 @@ function clamp(value: number, minimum: number, maximum: number): number {
 	return Math.min(maximum, Math.max(minimum, value))
 }
 
+function interpolate01(value: number, minimum: number, maximum: number): number {
+	return minimum + clamp(value, 0, 1) * (maximum - minimum)
+}
+
 export function engineFrequencyForThrottle(throttle: number): number {
-	return ENGINE_MIN_FREQUENCY_HZ + clamp(throttle, 0, 1) * (ENGINE_MAX_FREQUENCY_HZ - ENGINE_MIN_FREQUENCY_HZ)
+	return interpolate01(throttle, ENGINE_MIN_FREQUENCY_HZ, ENGINE_MAX_FREQUENCY_HZ)
 }
 
 export function engineFilterFrequencyForThrottle(throttle: number): number {
-	return ENGINE_FILTER_MIN_HZ + clamp(throttle, 0, 1) * (ENGINE_FILTER_MAX_HZ - ENGINE_FILTER_MIN_HZ)
+	return interpolate01(throttle, ENGINE_FILTER_MIN_HZ, ENGINE_FILTER_MAX_HZ)
 }
 
 export function windGainForAirspeedMps(airspeedMps: number): number {
@@ -215,20 +218,10 @@ export class FlightAudio {
 		if (!this.started || !this.context || !this.masterGain || rating === 'Hard') {
 			return false
 		}
-		const context = this.context
+		const start = this.context.currentTime
 		const notes = CHIME_NOTES_HZ[rating]
 		notes.forEach((frequency, index) => {
-			const startTime = context.currentTime + index * CHIME_NOTE_OFFSET_S
-			const oscillator = context.createOscillator()
-			oscillator.type = 'sine'
-			oscillator.frequency.setValueAtTime(frequency, startTime)
-			const gain = context.createGain()
-			gain.gain.setValueAtTime(CHIME_GAIN, startTime)
-			gain.gain.exponentialRampToValueAtTime(0.001, startTime + CHIME_NOTE_DURATION_S)
-			oscillator.connect(gain)
-			gain.connect(this.masterGain)
-			oscillator.start(startTime)
-			oscillator.stop(startTime + CHIME_NOTE_DURATION_S + 0.05)
+			this.playTone({ startTime: start + index * CHIME_NOTE_OFFSET_S, durationS: CHIME_NOTE_DURATION_S, gain: CHIME_GAIN, initialFrequencyHz: frequency })
 		})
 		return true
 	}
@@ -237,19 +230,28 @@ export class FlightAudio {
 		if (!this.started || !this.context || !this.masterGain) {
 			return false
 		}
-		const now = this.context.currentTime
+		this.playTone({ startTime: this.context.currentTime, durationS: THUD_DURATION_S, gain: THUD_GAIN, initialFrequencyHz: THUD_START_HZ, endFrequencyHz: THUD_END_HZ, rampS: 0.25 })
+		return true
+	}
+
+	private playTone(options: { startTime: number; durationS: number; gain: number; initialFrequencyHz: number; endFrequencyHz?: number; rampS?: number }): void {
+		if (!this.context || !this.masterGain) {
+			return
+		}
+		const { startTime, durationS, gain: toneGain, initialFrequencyHz, endFrequencyHz, rampS } = options
 		const oscillator = this.context.createOscillator()
 		oscillator.type = 'sine'
-		oscillator.frequency.setValueAtTime(THUD_START_HZ, now)
-		oscillator.frequency.exponentialRampToValueAtTime(THUD_END_HZ, now + 0.25)
-		const gain = this.context.createGain()
-		gain.gain.setValueAtTime(THUD_GAIN, now)
-		gain.gain.exponentialRampToValueAtTime(0.001, now + THUD_DURATION_S)
-		oscillator.connect(gain)
-		gain.connect(this.masterGain)
-		oscillator.start(now)
-		oscillator.stop(now + THUD_DURATION_S + 0.05)
-		return true
+		oscillator.frequency.setValueAtTime(initialFrequencyHz, startTime)
+		if (endFrequencyHz !== undefined && rampS !== undefined) {
+			oscillator.frequency.exponentialRampToValueAtTime(endFrequencyHz, startTime + rampS)
+		}
+		const gainNode = this.context.createGain()
+		gainNode.gain.setValueAtTime(toneGain, startTime)
+		gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + durationS)
+		oscillator.connect(gainNode)
+		gainNode.connect(this.masterGain)
+		oscillator.start(startTime)
+		oscillator.stop(startTime + durationS + 0.05)
 	}
 
 	async dispose(): Promise<void> {

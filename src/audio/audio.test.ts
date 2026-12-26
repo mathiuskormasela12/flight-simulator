@@ -27,9 +27,6 @@ class FakeParam {
 		this.calls.push(['exponentialRampToValueAtTime', value, endTime])
 	}
 
-	linearRampToValueAtTime(value: number, endTime: number): void {
-		this.calls.push(['linearRampToValueAtTime', value, endTime])
-	}
 }
 
 class FakeOscillator {

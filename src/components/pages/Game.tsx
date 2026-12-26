@@ -67,8 +67,11 @@ export function Game() {
 			flapsDown = false
 			sim.input.flapsDown = false
 		}
-		const onKeyDown = (event: KeyboardEvent) => {
+		const unlockAudio = () => {
 			void audio.unlock()
+		}
+		const onKeyDown = (event: KeyboardEvent) => {
+			unlockAudio()
 			if (event.key === 'Escape' && !event.repeat) {
 				store.set(pausedAtom, (prev) => !prev)
 				pressed.clear()
@@ -109,7 +112,7 @@ export function Game() {
 			applyKeys()
 		}
 		const onUnlockPointerDown = () => {
-			void audio.unlock()
+			unlockAudio()
 		}
 		const onPointerDown = (event: PointerEvent) => {
 			if (store.get(pausedAtom) || store.get(cameraModeAtom) !== 'orbit') {
@@ -175,8 +178,9 @@ export function Game() {
 				}
 				if (event.type === 'crashed') {
 					audio.playCrashThud()
+					resetFlaps()
 				}
-				if (event.type === 'crashed' || event.type === 'reset') {
+				if (event.type === 'reset') {
 					resetFlaps()
 				}
 			}
