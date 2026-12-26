@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react'
 import { useAtomValue, useStore } from 'jotai'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
-import { applyLandingToRecords, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
+import { applyLandingToRecords, cameraModeAtom, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
 import { createSimStore, stepSimStore } from '../../state/simStore'
+import { DEFAULT_ORBIT, nextCameraMode, updateOrbitAngles } from '../../three/camera'
+import type { OrbitAngles } from '../../three/camera'
 import { createGameScene } from '../../three/GameScene'
 import { Hud } from '../organisms/Hud'
 import { PauseMenu } from '../organisms/PauseMenu'
@@ -42,6 +44,10 @@ export function Game() {
 		let pendingReset = false
 		let pendingCycleChallengeTarget = false
 		let flapsDown = false
+		let orbit: OrbitAngles = { ...DEFAULT_ORBIT }
+		let dragging = false
+		let lastDragX = 0
+		let lastDragY = 0
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
 			const settings = store.get(settingsAtom)
@@ -84,6 +90,9 @@ export function Game() {
 			if ((event.key === 'l' || event.key === 'L') && !event.repeat) {
 				pendingCycleChallengeTarget = true
 			}
+			if ((event.key === 'c' || event.key === 'C') && !event.repeat) {
+				store.set(cameraModeAtom, (prev) => nextCameraMode(prev))
+			}
 			pressed.add(event.key)
 			applyKeys()
 		}
@@ -95,6 +104,28 @@ export function Game() {
 			pressed.clear()
 			applyKeys()
 		}
+		const onPointerDown = (event: PointerEvent) => {
+			if (store.get(pausedAtom) || store.get(cameraModeAtom) !== 'orbit') {
+				return
+			}
+			dragging = true
+			lastDragX = event.clientX
+			lastDragY = event.clientY
+		}
+		const onPointerMove = (event: PointerEvent) => {
+			if (!dragging) {
+				return
+			}
+			orbit = updateOrbitAngles(orbit, event.clientX - lastDragX, event.clientY - lastDragY)
+			lastDragX = event.clientX
+			lastDragY = event.clientY
+		}
+		const onPointerUp = () => {
+			dragging = false
+		}
+		canvas.addEventListener('pointerdown', onPointerDown)
+		window.addEventListener('pointermove', onPointerMove)
+		window.addEventListener('pointerup', onPointerUp)
 		window.addEventListener('keydown', onKeyDown)
 		window.addEventListener('keyup', onKeyUp)
 		window.addEventListener('blur', onBlur)
@@ -136,7 +167,7 @@ export function Game() {
 					resetFlaps()
 				}
 			}
-			scene.render(sim.state, dt)
+			scene.render(sim.state, dt, store.get(cameraModeAtom), orbit)
 			snapshotTimer += dt
 			if (snapshotTimer >= SNAPSHOT_INTERVAL_S) {
 				snapshotTimer = 0
@@ -147,6 +178,9 @@ export function Game() {
 		frameId = requestAnimationFrame(loop)
 		return () => {
 			cancelAnimationFrame(frameId)
+			canvas.removeEventListener('pointerdown', onPointerDown)
+			window.removeEventListener('pointermove', onPointerMove)
+			window.removeEventListener('pointerup', onPointerUp)
 			window.removeEventListener('keydown', onKeyDown)
 			window.removeEventListener('keyup', onKeyUp)
 			window.removeEventListener('blur', onBlur)
