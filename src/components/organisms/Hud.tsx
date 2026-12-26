@@ -8,6 +8,16 @@ import { HeadingArc } from '../molecules/HeadingArc'
 import { ThrottleGauge } from '../molecules/ThrottleGauge'
 import { FirstFlightHints } from './FirstFlightHints'
 
+function bearingDirection(relativeBearingDeg: number): 'left' | 'ahead' | 'right' {
+	if (relativeBearingDeg < -15) {
+		return 'left'
+	}
+	if (relativeBearingDeg > 15) {
+		return 'right'
+	}
+	return 'ahead'
+}
+
 const PHASE_LABELS: Record<FlightPhase, string> = {
 	ground: 'PARKED',
 	'takeoff-roll': 'TAKEOFF ROLL',
@@ -41,14 +51,14 @@ export function Hud() {
 					<p className="rounded-full border border-yellow-200/50 bg-slate-950/55 px-4 py-1 text-xs font-black tracking-[0.2em] text-yellow-200 backdrop-blur-md">
 						🎯 {snapshot.challenge.label.toUpperCase()} · {snapshot.challenge.distanceM} M
 					</p>
-					<div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-yellow-200/60 bg-slate-950/55 backdrop-blur-md" aria-label={`Challenge target ${snapshot.challenge.label}, ${snapshot.challenge.relativeBearingDeg} degrees ${snapshot.challenge.relativeBearingDeg < 0 ? 'left' : snapshot.challenge.relativeBearingDeg > 0 ? 'right' : 'ahead'}`}>
+					<div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-yellow-200/60 bg-slate-950/55 backdrop-blur-md" aria-label={`Challenge target ${snapshot.challenge.label}, ${snapshot.challenge.relativeBearingDeg} degrees ${bearingDirection(snapshot.challenge.relativeBearingDeg)}`}>
 						<span className="absolute h-1.5 w-1.5 rounded-full bg-yellow-200/70" />
 						<span aria-hidden className="text-lg font-black text-yellow-200 transition-transform duration-100" style={{ transform: `rotate(${snapshot.challenge.relativeBearingDeg}deg)` }}>
 							▲
 						</span>
 					</div>
 					<p className="rounded-full border border-white/25 bg-slate-950/45 px-3 py-0.5 text-[11px] font-black tracking-[0.2em] backdrop-blur-md">
-						{snapshot.challenge.relativeBearingDeg < -15 ? '◀ TURN LEFT' : snapshot.challenge.relativeBearingDeg > 15 ? 'TURN RIGHT ▶' : 'ON HEADING'}
+						{bearingDirection(snapshot.challenge.relativeBearingDeg) === 'left' ? '◀ TURN LEFT' : bearingDirection(snapshot.challenge.relativeBearingDeg) === 'right' ? 'TURN RIGHT ▶' : 'ON HEADING'}
 					</p>
 				</div>
 			)}

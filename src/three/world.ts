@@ -59,38 +59,24 @@ function buildStripMarkings(strip: StripDefinition, group: THREE.Group): void {
 	}
 }
 
-export function buildChallengeBeacon(): THREE.Group {
+function beaconMaterial(opacity: number): THREE.MeshBasicMaterial {
+	return new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+}
+
+export function buildChallengeBeacon(): { group: THREE.Group; beam: THREE.Mesh; ring: THREE.Mesh } {
 	const group = new THREE.Group()
-	const beamMaterial = new THREE.MeshBasicMaterial({
-		color: 0xffd34d,
-		transparent: true,
-		opacity: 0.45,
-		blending: THREE.AdditiveBlending,
-		depthWrite: false,
-		side: THREE.DoubleSide,
-	})
-	const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 90, 20, 1, true), beamMaterial)
+	const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 90, 20, 1, true), beaconMaterial(0.45))
 	beam.position.y = 45
-	beam.name = 'beacon-beam'
 	group.add(beam)
-	const ringMaterial = new THREE.MeshBasicMaterial({
-		color: 0xffd34d,
-		transparent: true,
-		opacity: 0.9,
-		blending: THREE.AdditiveBlending,
-		depthWrite: false,
-		side: THREE.DoubleSide,
-	})
-	const ring = new THREE.Mesh(new THREE.RingGeometry(5.5, 8, 40), ringMaterial)
+	const ring = new THREE.Mesh(new THREE.RingGeometry(5.5, 8, 40), beaconMaterial(0.9))
 	ring.rotation.x = -Math.PI / 2
 	ring.position.y = 0.3
-	ring.name = 'beacon-ring'
 	group.add(ring)
 	const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 5, 10), new THREE.MeshBasicMaterial({ color: 0xffd34d }))
 	pole.position.y = 2.5
 	group.add(pole)
 	group.visible = false
-	return group
+	return { group, beam, ring }
 }
 
 export function buildStrip(strip: StripDefinition, terrainHeight: TerrainHeight): THREE.Group {

@@ -144,12 +144,9 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	const events: SimEvent[] = []
 	let challengeTarget = state.challengeTarget
 	let challengeCompleted = state.challengeCompleted
-	if (input.selectChallengeTarget !== null) {
-		challengeTarget = input.selectChallengeTarget
-		challengeCompleted = false
-		events.push({ type: 'challenge-target', stripId: challengeTarget })
-	} else if (input.cycleChallengeTarget) {
-		challengeTarget = nextChallengeTarget(challengeTarget)
+	const selectedTarget = input.selectChallengeTarget ?? (input.cycleChallengeTarget ? nextChallengeTarget(challengeTarget) : null)
+	if (selectedTarget !== null) {
+		challengeTarget = selectedTarget
 		challengeCompleted = false
 		events.push({ type: 'challenge-target', stripId: challengeTarget })
 	}
@@ -290,7 +287,7 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
 			events.push({ type: 'landed', ...lastLanding })
-			if (challengeTarget !== null && lastLanding.stripId !== null && isChallengeComplete(challengeTarget, lastLanding.stripId, lastLanding.rating)) {
+			if (lastLanding.stripId !== null && isChallengeComplete(challengeTarget, lastLanding.stripId, lastLanding.rating)) {
 				challengeCompleted = true
 				events.push({ type: 'challenge-completed', stripId: lastLanding.stripId, rating: lastLanding.rating })
 			}

@@ -69,10 +69,8 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	scene.add(scenery)
 	const { group: aircraft, propeller, flapHinges } = buildSkyhopper()
 	scene.add(aircraft)
-	const beacon = buildChallengeBeacon()
+	const { group: beacon, beam: beaconBeam, ring: beaconRing } = buildChallengeBeacon()
 	scene.add(beacon)
-	const beaconBeam = beacon.getObjectByName('beacon-beam') as THREE.Mesh | undefined
-	const beaconRing = beacon.getObjectByName('beacon-ring') as THREE.Mesh | undefined
 	let elapsed = 0
 	let flapAngle = 0
 	const resize = () => {
@@ -91,15 +89,11 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 			if (targetStrip !== null) {
 				beacon.visible = true
 				beacon.position.set(targetStrip.x, terrainHeight(targetStrip.x, targetStrip.z), targetStrip.z)
-				const beamMaterial = beaconBeam?.material as THREE.MeshBasicMaterial | undefined
-				if (beamMaterial) {
-					beamMaterial.opacity = 0.35 + 0.2 * (0.5 + 0.5 * Math.sin(elapsed * 3))
-				}
-				if (beaconRing) {
-					beaconRing.rotation.z += dt * 1.2
-					const pulse = 1 + 0.08 * Math.sin(elapsed * 3)
-					beaconRing.scale.set(pulse, pulse, 1)
-				}
+				const beamMaterial = beaconBeam.material as THREE.MeshBasicMaterial
+				beamMaterial.opacity = 0.35 + 0.2 * (0.5 + 0.5 * Math.sin(elapsed * 3))
+				beaconRing.rotation.z += dt * 1.2
+				const pulse = 1 + 0.08 * Math.sin(elapsed * 3)
+				beaconRing.scale.set(pulse, pulse, 1)
 			} else {
 				beacon.visible = false
 			}

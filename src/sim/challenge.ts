@@ -3,7 +3,7 @@ import { STRIPS } from './terrain'
 import type { StripDefinition } from './terrain'
 import type { LandingRating, StripId, Vec3 } from './types'
 
-export const CHALLENGE_STRIP_ORDER: readonly StripId[] = ['main', 'grass-1', 'grass-2']
+export const CHALLENGE_STRIP_ORDER: readonly StripId[] = STRIPS.map((strip) => strip.id)
 
 export function nextChallengeTarget(current: StripId | null): StripId {
 	if (current === null) {
@@ -31,6 +31,10 @@ export type ChallengeMarker = {
 	distanceM: number
 }
 
+function toDegrees360(radians: number): number {
+	return ((radians * 180) / Math.PI + 360) % 360
+}
+
 function normalizeRelativeBearing(degrees: number): number {
 	const wrapped = ((degrees + 180) % 360 + 360) % 360 - 180
 	return wrapped === -180 ? 180 : wrapped
@@ -43,8 +47,8 @@ export function challengeMarker(state: { position: Vec3; yaw: number; challengeT
 	}
 	const dx = strip.x - state.position.x
 	const dz = strip.z - state.position.z
-	const bearingDeg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360
-	const headingDeg = ((state.yaw * 180) / Math.PI + 360) % 360
+	const bearingDeg = toDegrees360(Math.atan2(dx, -dz))
+	const headingDeg = toDegrees360(state.yaw)
 	return {
 		stripId: strip.id,
 		label: stripDisplayName(strip.id),
