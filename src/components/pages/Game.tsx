@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useAtomValue, useStore } from 'jotai'
+import { getSharedFlightAudio } from '../../audio/audio'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
 import { applyLandingToRecords, cameraModeAtom, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
@@ -40,6 +41,8 @@ export function Game() {
 			sim.state.challengeCompleted = false
 		}
 		const scene = createGameScene(canvas, islandTerrainHeight)
+		const audio = getSharedFlightAudio()
+		audio.setVolume(store.get(settingsAtom).volume)
 		const pressed = new Set<string>()
 		let pendingReset = false
 		let pendingCycleChallengeTarget = false
@@ -64,7 +67,11 @@ export function Game() {
 			flapsDown = false
 			sim.input.flapsDown = false
 		}
+		const unlockAudio = () => {
+			void audio.unlock()
+		}
 		const onKeyDown = (event: KeyboardEvent) => {
+			unlockAudio()
 			if (event.key === 'Escape' && !event.repeat) {
 				store.set(pausedAtom, (prev) => !prev)
 				pressed.clear()
@@ -104,6 +111,9 @@ export function Game() {
 			pressed.clear()
 			applyKeys()
 		}
+		const onUnlockPointerDown = () => {
+			unlockAudio()
+		}
 		const onPointerDown = (event: PointerEvent) => {
 			if (store.get(pausedAtom) || store.get(cameraModeAtom) !== 'orbit') {
 				return
@@ -124,6 +134,7 @@ export function Game() {
 			dragging = false
 		}
 		canvas.addEventListener('pointerdown', onPointerDown)
+		window.addEventListener('pointerdown', onUnlockPointerDown)
 		window.addEventListener('pointermove', onPointerMove)
 		window.addEventListener('pointerup', onPointerUp)
 		window.addEventListener('keydown', onKeyDown)
@@ -137,6 +148,7 @@ export function Game() {
 			const dt = Math.min((now - lastTime) / 1000, 0.05)
 			lastTime = now
 			if (store.get(pausedAtom)) {
+				audio.setVolume(store.get(settingsAtom).volume)
 				frameId = requestAnimationFrame(loop)
 				return
 			}
@@ -162,11 +174,18 @@ export function Game() {
 			for (const event of events) {
 				if (event.type === 'landed') {
 					store.set(recordsAtom, (prev) => applyLandingToRecords(prev, event.stripId, event.rating))
+					audio.playLandingChime(event.rating)
 				}
-				if (event.type === 'crashed' || event.type === 'reset') {
+				if (event.type === 'crashed') {
+					audio.playCrashThud()
+					resetFlaps()
+				}
+				if (event.type === 'reset') {
 					resetFlaps()
 				}
 			}
+			audio.setVolume(store.get(settingsAtom).volume)
+			audio.update(sim.state.throttle, sim.state.speed)
 			scene.render(sim.state, dt, store.get(cameraModeAtom), orbit)
 			snapshotTimer += dt
 			if (snapshotTimer >= SNAPSHOT_INTERVAL_S) {
@@ -179,11 +198,13 @@ export function Game() {
 		return () => {
 			cancelAnimationFrame(frameId)
 			canvas.removeEventListener('pointerdown', onPointerDown)
+			window.removeEventListener('pointerdown', onUnlockPointerDown)
 			window.removeEventListener('pointermove', onPointerMove)
 			window.removeEventListener('pointerup', onPointerUp)
 			window.removeEventListener('keydown', onKeyDown)
 			window.removeEventListener('keyup', onKeyUp)
 			window.removeEventListener('blur', onBlur)
+			void audio.dispose()
 			scene.dispose()
 		}
 	}, [store])
