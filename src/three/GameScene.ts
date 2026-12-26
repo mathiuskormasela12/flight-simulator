@@ -4,7 +4,7 @@ import { challengeStrip } from '../sim/challenge'
 import { islandTerrainHeight, STRIPS } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import type { SimState } from '../sim/types'
-import { cameraPlacement, chaseCameraFactor, shouldSnapChaseCamera } from './camera'
+import { cameraPlacement, chaseCameraFactor, shouldSnapChaseCamera, skyhopperOrientation } from './camera'
 import type { CameraMode, OrbitAngles } from './camera'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
@@ -105,7 +105,8 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 				beacon.visible = false
 			}
 			aircraft.position.set(state.position.x, state.position.y + 1.3, state.position.z)
-			aircraft.rotation.set(state.pitch, state.yaw, -state.roll)
+			const orientation = skyhopperOrientation({ pitch: state.pitch, roll: state.roll, yaw: state.yaw })
+			aircraft.rotation.set(orientation.pitch, orientation.yaw, orientation.roll)
 			propeller.rotation.z += dt * (4 + state.throttle * 28)
 			const flapTarget = state.flapsDown ? 0.45 : 0
 			flapAngle += (flapTarget - flapAngle) * (1 - Math.exp(-dt * 4))

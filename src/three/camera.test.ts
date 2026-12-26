@@ -1,6 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { cameraModeLabel, cameraPlacement, chaseCameraFactor, DEFAULT_CAMERA_MODE, DEFAULT_ORBIT, nextCameraMode, ORBIT_MAX_ELEVATION, ORBIT_MIN_ELEVATION, shouldSnapChaseCamera, updateOrbitAngles } from './camera'
-import type { CameraPose, OrbitAngles } from './camera'
+import { cameraModeLabel, cameraPlacement, chaseCameraFactor, DEFAULT_CAMERA_MODE, DEFAULT_ORBIT, nextCameraMode, ORBIT_MAX_ELEVATION, ORBIT_MIN_ELEVATION, shouldSnapChaseCamera, skyhopperOrientation, updateOrbitAngles } from './camera'
+import type { CameraPose, OrbitAngles, SkyhopperOrientation } from './camera'
+
+type Vec = { x: number; y: number; z: number }
+
+function rotateY(vector: Vec, angle: number): Vec {
+	const c = Math.cos(angle)
+	const s = Math.sin(angle)
+	return { x: vector.x * c + vector.z * s, y: vector.y, z: -vector.x * s + vector.z * c }
+}
+
+function rotateX(vector: Vec, angle: number): Vec {
+	const c = Math.cos(angle)
+	const s = Math.sin(angle)
+	return { x: vector.x, y: vector.y * c - vector.z * s, z: vector.y * s + vector.z * c }
+}
+
+function rotateZ(vector: Vec, angle: number): Vec {
+	const c = Math.cos(angle)
+	const s = Math.sin(angle)
+	return { x: vector.x * c - vector.y * s, y: vector.x * s + vector.y * c, z: vector.z }
+}
+
+function applyRotation(vector: Vec, orientation: SkyhopperOrientation): Vec {
+	return rotateY(rotateX(rotateZ(vector, orientation.roll), orientation.pitch), orientation.yaw)
+}
+
+function noseDirection(orientation: SkyhopperOrientation): Vec {
+	return applyRotation({ x: 0, y: 0, z: -1 }, orientation)
+}
+
+function flightForward(yaw: number, pitch: number): Vec {
+	const horizontal = Math.cos(pitch)
+	return { x: Math.sin(yaw) * horizontal, y: Math.sin(pitch), z: -Math.cos(yaw) * horizontal }
+}
+
+function expectNoseToMatchForward(yaw: number, pitch: number, roll: number): void {
+	const nose = noseDirection(skyhopperOrientation({ pitch, roll, yaw }))
+	const expected = flightForward(yaw, pitch)
+	expect(nose.x).toBeCloseTo(expected.x, 10)
+	expect(nose.y).toBeCloseTo(expected.y, 10)
+	expect(nose.z).toBeCloseTo(expected.z, 10)
+}
 
 function pose(patch: Partial<CameraPose> = {}): CameraPose {
 	return { position: { x: 100, y: 50, z: 200 }, yaw: 0, pitch: 0, ...patch }
@@ -71,6 +112,47 @@ describe('chase camera smoothing', () => {
 	it('snaps only when the camera is far from its target', () => {
 		expect(shouldSnapChaseCamera({ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 })).toBe(false)
 		expect(shouldSnapChaseCamera({ x: 0, y: 0, z: 0 }, { x: 100, y: 0, z: 0 })).toBe(true)
+	})
+})
+
+describe('skyhopperOrientation', () => {
+	it('points the nose forward at zero heading in level flight', () => {
+		expectNoseToMatchForward(0, 0, 0)
+	})
+
+	it('points the nose forward at plus 90 degrees of heading', () => {
+		expectNoseToMatchForward(Math.PI / 2, 0, 0)
+	})
+
+	it('points the nose forward at minus 90 degrees of heading', () => {
+		expectNoseToMatchForward(-Math.PI / 2, 0, 0)
+	})
+
+	it('points the nose forward at 180 degrees of heading', () => {
+		expectNoseToMatchForward(Math.PI, 0, 0)
+	})
+
+	it('points the nose forward at about 247 degrees of heading', () => {
+		expectNoseToMatchForward((247 * Math.PI) / 180, 0, 0)
+	})
+
+	it('points the nose forward with combined pitch and roll at a non-zero heading', () => {
+		expectNoseToMatchForward(1.1, 0.25, -0.4)
+	})
+
+	it('raises the right wing when banking left', () => {
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: -0.5, yaw: 0 }))
+		expect(rightWing.y).toBeGreaterThan(0)
+	})
+
+	it('lowers the right wing when banking right', () => {
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: 0.5, yaw: 0 }))
+		expect(rightWing.y).toBeLessThan(0)
+	})
+
+	it('keeps the wings level when not banked', () => {
+		const rightWing = applyRotation({ x: 1, y: 0, z: 0 }, skyhopperOrientation({ pitch: 0, roll: 0, yaw: Math.PI / 2 }))
+		expect(rightWing.y).toBeCloseTo(0, 10)
 	})
 })
 
