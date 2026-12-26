@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveHudSnapshot } from './hud'
+import { STRIPS } from './terrain'
 import type { SimState } from './types'
 
 function state(patch: Partial<SimState> = {}): SimState {
@@ -18,6 +19,8 @@ function state(patch: Partial<SimState> = {}): SimState {
 		verticalSpeed: 0,
 		lastLanding: null,
 		landedElapsedS: 0,
+		challengeTarget: null,
+		challengeCompleted: false,
 		...patch,
 	}
 }
@@ -90,6 +93,25 @@ describe('deriveHudSnapshot', () => {
 		expect(deriveHudSnapshot(state({ verticalSpeed: 5 })).verticalSpeedFpm).toBe(984)
 		expect(deriveHudSnapshot(state({ verticalSpeed: -2.54 })).verticalSpeedFpm).toBe(-500)
 		expect(deriveHudSnapshot(state({ verticalSpeed: 0 })).verticalSpeedFpm).toBe(0)
+	})
+})
+
+describe('deriveHudSnapshot challenge', () => {
+	it('exposes no challenge when there is no target', () => {
+		const snapshot = deriveHudSnapshot(state())
+		expect(snapshot.challenge).toBeNull()
+		expect(snapshot.challengeCompleted).toBe(false)
+	})
+
+	it('exposes the target label, relative bearing and distance', () => {
+		const grass1 = STRIPS.find((strip) => strip.id === 'grass-1')
+		expect(grass1).toBeDefined()
+		const snapshot = deriveHudSnapshot(state({ position: { x: grass1?.x ?? 0, y: 100, z: (grass1?.z ?? 0) + 200 }, yaw: 0, challengeTarget: 'grass-1' }))
+		expect(snapshot.challenge).toEqual({ stripId: 'grass-1', label: 'Grass Strip 1', relativeBearingDeg: 0, distanceM: 200 })
+	})
+
+	it('passes the completed flag through', () => {
+		expect(deriveHudSnapshot(state({ challengeTarget: 'main', challengeCompleted: true })).challengeCompleted).toBe(true)
 	})
 })
 

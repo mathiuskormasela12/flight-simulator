@@ -2,6 +2,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { stripDisplayName } from '../../sim/landing'
 import type { LandingRating, StripId } from '../../sim/types'
 import { recordsAtom, screenAtom } from '../../state/atoms'
+import { ChallengePicker } from '../organisms/ChallengePicker'
 import { SettingsPanel } from '../organisms/SettingsPanel'
 
 export function MainMenu() {
@@ -26,7 +27,8 @@ export function MainMenu() {
 					{records.totalLandings} Landings{bestRatings.length > 0 && ` · Best: ${bestRatings.map(([strip, rating]) => `${stripDisplayName(strip)}: ${rating}`).join(' · ')}`}
 				</p>
 			)}
-			<div className="w-full max-w-md">
+			<div className="w-full max-w-md flex flex-col gap-4">
+				<ChallengePicker />
 				<SettingsPanel />
 			</div>
 			<p className="text-sm font-semibold text-white/85 drop-shadow">

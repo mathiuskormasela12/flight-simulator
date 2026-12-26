@@ -59,6 +59,26 @@ function buildStripMarkings(strip: StripDefinition, group: THREE.Group): void {
 	}
 }
 
+function beaconMaterial(opacity: number): THREE.MeshBasicMaterial {
+	return new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+}
+
+export function buildChallengeBeacon(): { group: THREE.Group; beam: THREE.Mesh; ring: THREE.Mesh } {
+	const group = new THREE.Group()
+	const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 90, 20, 1, true), beaconMaterial(0.45))
+	beam.position.y = 45
+	group.add(beam)
+	const ring = new THREE.Mesh(new THREE.RingGeometry(5.5, 8, 40), beaconMaterial(0.9))
+	ring.rotation.x = -Math.PI / 2
+	ring.position.y = 0.3
+	group.add(ring)
+	const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 5, 10), new THREE.MeshBasicMaterial({ color: 0xffd34d }))
+	pole.position.y = 2.5
+	group.add(pole)
+	group.visible = false
+	return { group, beam, ring }
+}
+
 export function buildStrip(strip: StripDefinition, terrainHeight: TerrainHeight): THREE.Group {
 	const group = new THREE.Group()
 	const padHeight = terrainHeight(strip.x, strip.z)

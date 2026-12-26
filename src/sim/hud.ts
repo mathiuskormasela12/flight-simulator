@@ -1,3 +1,5 @@
+import { challengeMarker } from './challenge'
+import type { ChallengeMarker } from './challenge'
 import { stripDisplayName } from './landing'
 import { MPS_PER_KNOT } from './types'
 import type { FlightPhase, LandingRating, SimState } from './types'
@@ -25,6 +27,8 @@ export type HudSnapshot = {
 	hardCapKnots: number
 	stallKnots: number
 	lastLanding: { stripLabel: string; rating: LandingRating; sinkRateMps: number; speedKnots: number } | null
+	challenge: ChallengeMarker | null
+	challengeCompleted: boolean
 }
 
 function toDegrees(radians: number): number {
@@ -54,5 +58,7 @@ export function deriveHudSnapshot(state: SimState): HudSnapshot {
 		lastLanding: state.lastLanding
 			? { stripLabel: stripDisplayName(state.lastLanding.stripId), rating: state.lastLanding.rating, sinkRateMps: state.lastLanding.sinkRateMps, speedKnots: state.lastLanding.speedKnots }
 			: null,
+		challenge: challengeMarker(state),
+		challengeCompleted: state.challengeCompleted,
 	}
 }

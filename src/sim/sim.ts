@@ -1,7 +1,8 @@
+import { isChallengeComplete, nextChallengeTarget } from './challenge'
 import { APPROACH_ALTITUDE_M, HARD_IMPACT_SINK_MPS, LANDED_DISPLAY_S, nearestStrip, rateLanding } from './landing'
 import { islandTerrainHeight, MAIN_STRIP } from './terrain'
 import { MPS_PER_KNOT } from './types'
-import type { ControlInput, FlightPhase, LastLanding, SimEvent, SimResult, SimState, TerrainHeight } from './types'
+import type { ControlInput, FlightPhase, LastLanding, SimEvent, SimResult, SimState, StripId, TerrainHeight } from './types'
 
 const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
@@ -65,7 +66,13 @@ export function createInitialState(terrainHeight: TerrainHeight = islandTerrainH
 		verticalSpeed: 0,
 		lastLanding: null,
 		landedElapsedS: 0,
+		challengeTarget: null,
+		challengeCompleted: false,
 	}
+}
+
+function initialStatePreservingChallenge(terrainHeight: TerrainHeight, challengeTarget: StripId | null): SimState {
+	return { ...createInitialState(terrainHeight), challengeTarget, challengeCompleted: false }
 }
 
 function moveTowardsDamped(current: number, target: number, maxDelta: number): number {
@@ -122,26 +129,35 @@ function groundPhase(speed: number): 'ground' | 'takeoff-roll' {
 	return 'ground'
 }
 
-function crash(terrainHeight: TerrainHeight, reason: 'sea' | 'hard-impact' | 'stall'): SimResult {
-	return { state: createInitialState(terrainHeight), events: [{ type: 'crashed', reason }] }
+function crash(terrainHeight: TerrainHeight, reason: 'sea' | 'hard-impact' | 'stall', challengeTarget: StripId | null): SimResult {
+	return { state: initialStatePreservingChallenge(terrainHeight, challengeTarget), events: [{ type: 'crashed', reason }] }
 }
 
 export function stepSim(state: SimState, input: ControlInput, dtRaw: number, terrainHeight: TerrainHeight): SimResult {
 	if (input.reset) {
-		return { state: createInitialState(terrainHeight), events: [{ type: 'reset' }] }
+		return { state: initialStatePreservingChallenge(terrainHeight, state.challengeTarget), events: [{ type: 'reset' }] }
 	}
 	const dt = Math.min(Math.max(dtRaw, 0), MAX_DT_S)
 	if (dt === 0) {
 		return { state, events: [] }
 	}
+	const events: SimEvent[] = []
+	let challengeTarget = state.challengeTarget
+	let challengeCompleted = state.challengeCompleted
+	const selectedTarget = input.selectChallengeTarget ?? (input.cycleChallengeTarget ? nextChallengeTarget(challengeTarget) : null)
+	if (selectedTarget !== null) {
+		challengeTarget = selectedTarget
+		challengeCompleted = false
+		events.push({ type: 'challenge-target', stripId: challengeTarget })
+	}
 	if (state.phase === 'landed') {
 		const landedElapsedS = state.landedElapsedS + dt
 		if (landedElapsedS >= LANDED_DISPLAY_S) {
-			return { state: createInitialState(terrainHeight), events: [{ type: 'reset' }] }
+			events.push({ type: 'reset' })
+			return { state: initialStatePreservingChallenge(terrainHeight, challengeTarget), events }
 		}
-		return { state: { ...state, landedElapsedS }, events: [] }
+		return { state: { ...state, landedElapsedS, challengeTarget, challengeCompleted }, events }
 	}
-	const events: SimEvent[] = []
 	let throttle = state.throttle
 	if (input.throttleUp) {
 		throttle = Math.min(1, throttle + THROTTLE_UP_RATE * dt)
@@ -246,13 +262,13 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 		const groundHeight = terrainHeight(nextPosition.x, nextPosition.z)
 		if (verticalSpeed < 0 && nextPosition.y <= groundHeight) {
 			if (groundHeight < -1) {
-				return crash(terrainHeight, 'sea')
+				return crash(terrainHeight, 'sea', challengeTarget)
 			}
 			if (stalled) {
-				return crash(terrainHeight, 'stall')
+				return crash(terrainHeight, 'stall', challengeTarget)
 			}
 			if (Math.abs(verticalSpeed) > HARD_IMPACT_SINK_MPS) {
-				return crash(terrainHeight, 'hard-impact')
+				return crash(terrainHeight, 'hard-impact', challengeTarget)
 			}
 			const found = nearestStrip(nextPosition.x, nextPosition.z)
 			const rating = rateLanding({
@@ -271,10 +287,14 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			phase = 'landed'
 			nextPosition = { x: nextPosition.x, y: groundHeight, z: nextPosition.z }
 			events.push({ type: 'landed', ...lastLanding })
+			if (lastLanding.stripId !== null && isChallengeComplete(challengeTarget, lastLanding.stripId, lastLanding.rating)) {
+				challengeCompleted = true
+				events.push({ type: 'challenge-completed', stripId: lastLanding.stripId, rating: lastLanding.rating })
+			}
 			speed = 0
 			verticalSpeed = 0
 			return {
-				state: { ...state, position: nextPosition, speed: 0, pitch: 0, roll: 0, phase, onGround: true, stalled: false, verticalSpeed: 0, lastLanding, landedElapsedS: 0 },
+				state: { ...state, position: nextPosition, speed: 0, pitch: 0, roll: 0, phase, onGround: true, stalled: false, verticalSpeed: 0, lastLanding, landedElapsedS: 0, challengeTarget, challengeCompleted },
 				events,
 			}
 		}
@@ -298,6 +318,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 			verticalSpeed: ground ? 0 : verticalSpeed,
 			lastLanding: state.lastLanding,
 			landedElapsedS: state.landedElapsedS,
+			challengeTarget,
+			challengeCompleted,
 		},
 		events,
 	}

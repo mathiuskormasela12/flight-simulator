@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAtomValue, useStore } from 'jotai'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
-import { applyLandingToRecords, hudSnapshotAtom, pausedAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
+import { applyLandingToRecords, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
 import { createSimStore, stepSimStore } from '../../state/simStore'
 import { createGameScene } from '../../three/GameScene'
 import { Hud } from '../organisms/Hud'
@@ -32,9 +32,15 @@ export function Game() {
 			return
 		}
 		const sim = createSimStore(islandTerrainHeight, store.get(settingsAtom).stabilityAssist)
+		const initialPendingTarget = store.get(pendingChallengeTargetAtom)
+		if (initialPendingTarget !== null) {
+			sim.state.challengeTarget = initialPendingTarget
+			sim.state.challengeCompleted = false
+		}
 		const scene = createGameScene(canvas, islandTerrainHeight)
 		const pressed = new Set<string>()
 		let pendingReset = false
+		let pendingCycleChallengeTarget = false
 		let flapsDown = false
 		const applyKeys = () => {
 			const keys = Array.from(pressed)
@@ -75,6 +81,9 @@ export function Game() {
 			if ((event.key === 't' || event.key === 'T') && !event.repeat) {
 				store.set(settingsAtom, (prev) => ({ ...prev, stabilityAssist: !prev.stabilityAssist }))
 			}
+			if ((event.key === 'l' || event.key === 'L') && !event.repeat) {
+				pendingCycleChallengeTarget = true
+			}
 			pressed.add(event.key)
 			applyKeys()
 		}
@@ -106,8 +115,19 @@ export function Game() {
 				pendingReset = false
 				resetFlaps()
 			}
+			if (pendingCycleChallengeTarget) {
+				sim.input.cycleChallengeTarget = true
+				pendingCycleChallengeTarget = false
+			}
+			const pendingTarget = store.get(pendingChallengeTargetAtom)
+			if (pendingTarget !== null) {
+				sim.input.selectChallengeTarget = pendingTarget
+				store.set(pendingChallengeTargetAtom, null)
+			}
 			const events = stepSimStore(sim, dt)
 			sim.input.reset = false
+			sim.input.cycleChallengeTarget = false
+			sim.input.selectChallengeTarget = null
 			for (const event of events) {
 				if (event.type === 'landed') {
 					store.set(recordsAtom, (prev) => applyLandingToRecords(prev, event.stripId, event.rating))

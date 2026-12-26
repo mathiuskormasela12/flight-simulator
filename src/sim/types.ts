@@ -34,6 +34,8 @@ export type SimState = {
 	verticalSpeed: number
 	lastLanding: LastLanding | null
 	landedElapsedS: number
+	challengeTarget: StripId | null
+	challengeCompleted: boolean
 }
 
 export type ControlInput = {
@@ -45,6 +47,8 @@ export type ControlInput = {
 	reset: boolean
 	flapsDown: boolean
 	stabilityAssist: boolean
+	cycleChallengeTarget: boolean
+	selectChallengeTarget: StripId | null
 }
 
 export type TerrainHeight = (x: number, z: number) => number
@@ -56,6 +60,8 @@ export type SimEvent =
 	| { type: 'landed'; stripId: StripId | null; rating: LandingRating; sinkRateMps: number; speedKnots: number }
 	| { type: 'crashed'; reason: 'sea' | 'hard-impact' | 'stall' }
 	| { type: 'reset' }
+	| { type: 'challenge-target'; stripId: StripId }
+	| { type: 'challenge-completed'; stripId: StripId; rating: LandingRating }
 
 export type SimResult = {
 	state: SimState

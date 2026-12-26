@@ -14,6 +14,8 @@ const idleInput: ControlInput = {
 	reset: false,
 	flapsDown: false,
 	stabilityAssist: true,
+	cycleChallengeTarget: false,
+	selectChallengeTarget: null,
 }
 
 function input(patch: Partial<ControlInput>): ControlInput {
@@ -47,6 +49,8 @@ function airborneState(patch: Partial<SimState> = {}): SimState {
 		verticalSpeed: 0,
 		lastLanding: null,
 		landedElapsedS: 0,
+		challengeTarget: null,
+		challengeCompleted: false,
 		...patch,
 	}
 }
@@ -130,6 +134,8 @@ describe('rotation and liftoff', () => {
 			verticalSpeed: 0,
 			lastLanding: null,
 			landedElapsedS: 0,
+			challengeTarget: null,
+			challengeCompleted: false,
 		}
 		const first = stepSim(justBelowRotation, input({ throttleUp: true, pitch: 1 }), 0.05, flatTerrain)
 		expect(first.events.map((event) => event.type)).toEqual(['liftoff'])

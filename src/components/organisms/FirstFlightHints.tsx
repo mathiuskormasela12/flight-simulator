@@ -39,6 +39,7 @@ export function FirstFlightHints() {
 				<li>W/S pitch · A/D roll · Space brake</li>
 				<li>F flaps · T Stability Assist</li>
 				<li>R resets to the Main Strip · Esc pauses</li>
+				<li>L cycles the Challenge target Strip</li>
 			</ul>
 		</aside>
 	)

@@ -3,6 +3,7 @@ import { atomWithStorage, createJSONStorage, unstable_withStorageValidator } fro
 import { deriveHudSnapshot } from '../sim/hud'
 import type { HudSnapshot } from '../sim/hud'
 import { createInitialState } from '../sim/sim'
+import type { StripId } from '../sim/types'
 import { isRecords, RECORDS_STORAGE_KEY, DEFAULT_RECORDS } from './records'
 import { isSettings, SETTINGS_STORAGE_KEY, DEFAULT_SETTINGS } from './settings'
 
@@ -22,6 +23,8 @@ export type Screen = 'menu' | 'game'
 export const screenAtom = atom<Screen>('menu')
 
 export const pausedAtom = atom(false)
+
+export const pendingChallengeTargetAtom = atom<StripId | null>(null)
 
 export const hudSnapshotAtom = atom<HudSnapshot>(deriveHudSnapshot(createInitialState()))
 
