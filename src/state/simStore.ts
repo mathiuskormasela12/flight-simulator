@@ -7,9 +7,9 @@ export type SimStore = {
 	terrainHeight: TerrainHeight
 }
 
-export function createSimStore(terrainHeight: TerrainHeight): SimStore {
+export function createSimStore(terrainHeight: TerrainHeight, stabilityAssist = true): SimStore {
 	return {
-		state: createInitialState(terrainHeight),
+		state: { ...createInitialState(terrainHeight), stabilityAssist },
 		input: {
 			pitch: 0,
 			roll: 0,
@@ -18,7 +18,7 @@ export function createSimStore(terrainHeight: TerrainHeight): SimStore {
 			brake: false,
 			reset: false,
 			flapsDown: false,
-			stabilityAssist: true,
+			stabilityAssist,
 		},
 		terrainHeight,
 	}

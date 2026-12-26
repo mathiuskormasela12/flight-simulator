@@ -19,6 +19,9 @@ export function isRecords(value: unknown): value is Records {
 		return false
 	}
 	const candidate = value as Record<string, unknown>
+	if (Object.keys(candidate).length !== 2 || !('totalLandings' in candidate) || !('bestRatingByStrip' in candidate)) {
+		return false
+	}
 	const byStrip = candidate.bestRatingByStrip
 	if (typeof candidate.totalLandings !== 'number' || !Number.isInteger(candidate.totalLandings) || candidate.totalLandings < 0 || typeof byStrip !== 'object' || byStrip === null || Array.isArray(byStrip)) {
 		return false

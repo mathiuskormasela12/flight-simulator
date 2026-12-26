@@ -31,7 +31,7 @@ export function Game() {
 		if (!canvas) {
 			return
 		}
-		const sim = createSimStore(islandTerrainHeight)
+		const sim = createSimStore(islandTerrainHeight, store.get(settingsAtom).stabilityAssist)
 		const scene = createGameScene(canvas, islandTerrainHeight)
 		const pressed = new Set<string>()
 		let pendingReset = false

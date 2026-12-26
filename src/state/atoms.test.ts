@@ -6,6 +6,11 @@ import {
 	createSettingsAtom,
 	DEFAULT_RECORDS,
 	DEFAULT_SETTINGS,
+	hudSnapshotAtom,
+	pausedAtom,
+	recordsAtom,
+	screenAtom,
+	settingsAtom,
 	sensitivityFactor,
 } from './atoms'
 import type { SyncStringStorage } from './atoms'
@@ -46,6 +51,15 @@ describe('settingsAtom persistence', () => {
 		expect(store.get(createSettingsAtom(storage))).toEqual(DEFAULT_SETTINGS)
 	})
 
+	it('falls back to defaults when a key is extra or missing', () => {
+		const extra = memoryStorage()
+		extra.setItem('skybound:settings:v1', JSON.stringify({ ...DEFAULT_SETTINGS, theme: 'dark' }))
+		expect(createStore().get(createSettingsAtom(extra))).toEqual(DEFAULT_SETTINGS)
+		const missing = memoryStorage()
+		missing.setItem('skybound:settings:v1', JSON.stringify({ sensitivity: 50, volume: 70, hudVisible: true }))
+		expect(createStore().get(createSettingsAtom(missing))).toEqual(DEFAULT_SETTINGS)
+	})
+
 	it('falls back to defaults when the stored value is corrupt JSON', () => {
 		const storage = memoryStorage()
 		storage.setItem('skybound:settings:v1', '{not json')
@@ -72,6 +86,12 @@ describe('recordsAtom persistence', () => {
 		storage.setItem('skybound:records:v1', JSON.stringify({ totalLandings: -3, bestRatingByStrip: { main: 'Amazing' } }))
 		const store = createStore()
 		expect(store.get(createRecordsAtom(storage))).toEqual(DEFAULT_RECORDS)
+	})
+
+	it('falls back to defaults when a top-level key is extra', () => {
+		const storage = memoryStorage()
+		storage.setItem('skybound:records:v1', JSON.stringify({ totalLandings: 2, bestRatingByStrip: { main: 'Good', 'grass-1': null, 'grass-2': null }, extra: true }))
+		expect(createStore().get(createRecordsAtom(storage))).toEqual(DEFAULT_RECORDS)
 	})
 
 	it('falls back to defaults when a Strip key is missing or extra', () => {
@@ -104,6 +124,83 @@ describe('applyLandingToRecords', () => {
 	it('does not mutate the previous records', () => {
 		applyLandingToRecords(DEFAULT_RECORDS, 'main', 'Perfect')
 		expect(DEFAULT_RECORDS).toEqual({ totalLandings: 0, bestRatingByStrip: { main: null, 'grass-1': null, 'grass-2': null } })
+	})
+})
+
+function stubWindowLocalStorage(): Map<string, string> {
+	const data = new Map<string, string>()
+	const localStorage = {
+		getItem: (key: string) => data.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			data.set(key, value)
+		},
+		removeItem: (key: string) => {
+			data.delete(key)
+		},
+		clear: () => {
+			data.clear()
+		},
+		key: () => null,
+		length: 0,
+	}
+	;(globalThis as unknown as { window: unknown }).window = { localStorage }
+	return data
+}
+
+describe('singleton atoms through the default storage', () => {
+	it('persists settings in the shared atom across store recreation', () => {
+		const data = stubWindowLocalStorage()
+		const first = createStore()
+		first.set(settingsAtom, { sensitivity: 80, volume: 30, hudVisible: false, stabilityAssist: false })
+		expect(data.get('skybound:settings:v1')).toContain('"sensitivity":80')
+		const second = createStore()
+		second.sub(settingsAtom, () => {})
+		expect(second.get(settingsAtom)).toEqual({ sensitivity: 80, volume: 30, hudVisible: false, stabilityAssist: false })
+	})
+
+	it('falls back to defaults when the shared settings entry is corrupt', () => {
+		const data = stubWindowLocalStorage()
+		data.set('skybound:settings:v1', '{not json')
+		const store = createStore()
+		store.sub(settingsAtom, () => {})
+		expect(store.get(settingsAtom)).toEqual(DEFAULT_SETTINGS)
+	})
+
+	it('persists a landing in the shared records atom across store recreation', () => {
+		stubWindowLocalStorage()
+		const first = createStore()
+		first.sub(recordsAtom, () => {})
+		first.set(recordsAtom, (prev) => applyLandingToRecords(prev, 'main', 'Perfect'))
+		const second = createStore()
+		second.sub(recordsAtom, () => {})
+		expect(second.get(recordsAtom).totalLandings).toBe(1)
+		expect(second.get(recordsAtom).bestRatingByStrip.main).toBe('Perfect')
+	})
+
+	it('falls back to defaults when the shared records entry has an invalid shape', () => {
+		const data = stubWindowLocalStorage()
+		data.set('skybound:records:v1', JSON.stringify({ totalLandings: -1, bestRatingByStrip: {} }))
+		const store = createStore()
+		store.sub(recordsAtom, () => {})
+		expect(store.get(recordsAtom)).toEqual(DEFAULT_RECORDS)
+	})
+
+	it('never persists live flight state and resets to a parked snapshot', () => {
+		const data = stubWindowLocalStorage()
+		const store = createStore()
+		store.sub(hudSnapshotAtom, () => {})
+		store.set(hudSnapshotAtom, { ...store.get(hudSnapshotAtom), airspeedKnots: 120, phase: 'airborne', onGround: false })
+		store.set(pausedAtom, true)
+		store.set(screenAtom, 'game')
+		expect([...data.keys()]).toEqual([])
+		const fresh = createStore()
+		fresh.sub(hudSnapshotAtom, () => {})
+		expect(fresh.get(hudSnapshotAtom).airspeedKnots).toBe(0)
+		expect(fresh.get(hudSnapshotAtom).phase).toBe('ground')
+		expect(fresh.get(hudSnapshotAtom).onGround).toBe(true)
+		expect(fresh.get(hudSnapshotAtom).throttle).toBe(0.1)
+		expect(fresh.get(pausedAtom)).toBe(false)
+		expect(fresh.get(screenAtom)).toBe('menu')
 	})
 })
 
