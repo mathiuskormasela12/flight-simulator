@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { distanceFromStrip, MAIN_STRIP, STRIPS } from '../sim/terrain'
+import { DEFAULT_WIND, windsockYaw } from '../sim/wind'
 import type { StripDefinition } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import { asphaltTexture, cloudTexture, grassStripTexture, grassTexture, seededRandom } from './textures'
@@ -51,12 +52,19 @@ function buildStripMarkings(strip: StripDefinition, group: THREE.Group): void {
 		line.position.set(offsetX, 0.06, 0)
 		group.add(line)
 	}
+	const dashPositions: number[] = []
 	for (let localZ = -strip.length / 2 + 10; localZ < strip.length / 2 - 4; localZ += 14) {
-		const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 6), marking)
-		dash.rotation.x = -Math.PI / 2
-		dash.position.set(0, 0.06, localZ)
-		group.add(dash)
+		dashPositions.push(localZ)
 	}
+	const dashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.6, 6), marking, dashPositions.length)
+	const dashMatrix = new THREE.Matrix4()
+	const dashQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))
+	const dashScale = new THREE.Vector3(1, 1, 1)
+	dashPositions.forEach((localZ, index) => {
+		dashMatrix.compose(new THREE.Vector3(0, 0.06, localZ), dashQuaternion, dashScale)
+		dashes.setMatrixAt(index, dashMatrix)
+	})
+	group.add(dashes)
 }
 
 function beaconMaterial(opacity: number): THREE.MeshBasicMaterial {
@@ -158,7 +166,7 @@ function buildControlTower(x: number, z: number, terrainHeight: TerrainHeight): 
 	return group
 }
 
-function buildWindsock(x: number, z: number, terrainHeight: TerrainHeight): THREE.Group {
+export function buildWindsock(x: number, z: number, terrainHeight: TerrainHeight): THREE.Group {
 	const group = new THREE.Group()
 	const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6, 8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5, metalness: 0.6 }))
 	pole.position.y = 3
@@ -176,6 +184,7 @@ function buildWindsock(x: number, z: number, terrainHeight: TerrainHeight): THRE
 	sock.position.set(0.1, 5.8, 0)
 	group.add(sock)
 	group.position.set(x, terrainHeight(x, z), z)
+	group.rotation.y = windsockYaw(DEFAULT_WIND)
 	return group
 }
 
@@ -195,13 +204,16 @@ export function buildAirportDressing(terrainHeight: TerrainHeight): THREE.Group 
 		[sideX - 5.2, -33.2],
 		[sideX - 5.2, 58],
 	]
-	for (const [x, z] of cratePositions) {
-		const crate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), crateMaterial)
-		crate.position.set(x, terrainHeight(x, z) + 0.8, z)
-		crate.rotation.y = 0.3
-		crate.castShadow = true
-		group.add(crate)
-	}
+	const crates = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), crateMaterial, cratePositions.length)
+	const crateMatrix = new THREE.Matrix4()
+	const crateQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3, 0))
+	const crateScale = new THREE.Vector3(1, 1, 1)
+	cratePositions.forEach(([x, z], index) => {
+		crateMatrix.compose(new THREE.Vector3(x, terrainHeight(x, z) + 0.8, z), crateQuaternion, crateScale)
+		crates.setMatrixAt(index, crateMatrix)
+	})
+	crates.castShadow = true
+	group.add(crates)
 	return group
 }
 
@@ -244,6 +256,7 @@ export function buildScenery(terrainHeight: TerrainHeight): { group: THREE.Group
 	canopies.castShadow = true
 	group.add(trunks, canopies)
 	const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 1, flatShading: true })
+	const rocks: Array<{ x: number; z: number; height: number; scale: number }> = []
 	for (let i = 0; i < 24; i += 1) {
 		const x = (random() - 0.5) * 1500
 		const z = (random() - 0.5) * 1500
@@ -251,17 +264,25 @@ export function buildScenery(terrainHeight: TerrainHeight): { group: THREE.Group
 		if (height < 2 || height > 11 || !awayFromStrips(x, z)) {
 			continue
 		}
-		const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + random() * 1.6, 0), rockMaterial)
-		rock.position.set(x, height + 0.4, z)
-		rock.castShadow = true
-		group.add(rock)
+		rocks.push({ x, z, height, scale: 1 + random() * 1.6 })
 	}
+	const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockMaterial, rocks.length)
+	const rockMatrix = new THREE.Matrix4()
+	const rockPosition = new THREE.Vector3()
+	const rockScale = new THREE.Vector3()
+	const rockQuaternion = new THREE.Quaternion()
+	rocks.forEach((rock, index) => {
+		rockPosition.set(rock.x, rock.height + 0.4 * rock.scale, rock.z)
+		rockScale.setScalar(rock.scale)
+		rockMatrix.compose(rockPosition, rockQuaternion, rockScale)
+		rockMesh.setMatrixAt(index, rockMatrix)
+	})
+	rockMesh.castShadow = true
+	group.add(rockMesh)
 	const clouds: THREE.Sprite[] = []
-	const cloudTextureShared = cloudTexture()
+	const cloudMaterial = new THREE.SpriteMaterial({ map: cloudTexture(), transparent: true, depthWrite: false, opacity: 0.85 })
 	for (let i = 0; i < 12; i += 1) {
-		const sprite = new THREE.Sprite(
-			new THREE.SpriteMaterial({ map: cloudTextureShared, transparent: true, depthWrite: false, opacity: 0.85 }),
-		)
+		const sprite = new THREE.Sprite(cloudMaterial)
 		const cloudScale = 70 + random() * 50
 		sprite.scale.set(cloudScale, cloudScale * 0.45, 1)
 		sprite.position.set((random() - 0.5) * 1600, 130 + random() * 70, (random() - 0.5) * 1600)

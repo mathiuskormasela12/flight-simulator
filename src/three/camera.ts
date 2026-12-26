@@ -54,6 +54,17 @@ const CHASE_DISTANCE_M = 11
 const CHASE_HEIGHT_M = 3.4
 const CHASE_LOOK_AHEAD_M = 12
 const CHASE_LOOK_HEIGHT_M = 1
+export const CHASE_SMOOTHING_RATE = 5
+const CHASE_SNAP_DISTANCE_M = 40
+
+export function chaseCameraFactor(dt: number): number {
+	return 1 - Math.exp(-dt * CHASE_SMOOTHING_RATE)
+}
+
+export function shouldSnapChaseCamera(currentPosition: Vec3, desiredPosition: Vec3): boolean {
+	return Math.hypot(desiredPosition.x - currentPosition.x, desiredPosition.y - currentPosition.y, desiredPosition.z - currentPosition.z) > CHASE_SNAP_DISTANCE_M
+}
+
 const HOOD_FORWARD_M = 1
 const HOOD_HEIGHT_M = 1.8
 const HOOD_LOOK_AHEAD_M = 25

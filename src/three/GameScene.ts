@@ -4,16 +4,19 @@ import { challengeStrip } from '../sim/challenge'
 import { islandTerrainHeight, STRIPS } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import type { SimState } from '../sim/types'
-import { cameraPlacement } from './camera'
+import { cameraPlacement, chaseCameraFactor, shouldSnapChaseCamera } from './camera'
 import type { CameraMode, OrbitAngles } from './camera'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
 import { buildAirportDressing, buildChallengeBeacon, buildScenery, buildStrip, buildTerrain } from './world'
+import { WIND_SPEED_MPS } from '../sim/wind'
 
 export type GameScene = {
 	render(state: SimState, dt: number, cameraMode: CameraMode, orbit: OrbitAngles): void
 	dispose(): void
 }
+
+export const MAX_PIXEL_RATIO = 2
 
 const SUN_ELEVATION_DEG = 5
 const SUN_AZIMUTH_DEG = 200
@@ -26,7 +29,7 @@ function sunsetSunDirection(): THREE.Vector3 {
 
 export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: TerrainHeight = islandTerrainHeight): GameScene {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
 	renderer.shadowMap.enabled = true
 	renderer.shadowMap.type = THREE.PCFShadowMap
 	renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -75,9 +78,11 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	scene.add(beacon)
 	let elapsed = 0
 	let flapAngle = 0
+	const desired = new THREE.Vector3()
 	const resize = () => {
 		const width = canvas.clientWidth || window.innerWidth
 		const height = canvas.clientHeight || window.innerHeight
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
 		renderer.setSize(width, height, false)
 		camera.aspect = width / height
 		camera.updateProjectionMatrix()
@@ -116,19 +121,18 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 			sun.target.updateMatrixWorld()
 			water.offset.set(elapsed * 0.008, elapsed * 0.005)
 			for (const cloud of clouds) {
-				cloud.position.x += dt * 4
+				cloud.position.x += dt * WIND_SPEED_MPS
 				if (cloud.position.x > 1800) {
 					cloud.position.x = -1800
 				}
 			}
 			const placement = cameraPlacement(cameraMode, { position: { x: aircraft.position.x, y: aircraft.position.y, z: aircraft.position.z }, yaw: state.yaw, pitch: state.pitch }, orbit)
-			const desired = new THREE.Vector3(placement.position.x, placement.position.y, placement.position.z)
+			desired.set(placement.position.x, placement.position.y, placement.position.z)
 			if (cameraMode === 'chase') {
-				if (camera.position.distanceTo(desired) > 40) {
+				if (shouldSnapChaseCamera(camera.position, desired)) {
 					camera.position.copy(desired)
 				} else {
-					const factor = 1 - Math.exp(-dt * 4)
-					camera.position.lerp(desired, factor)
+					camera.position.lerp(desired, chaseCameraFactor(dt))
 				}
 			} else {
 				camera.position.copy(desired)

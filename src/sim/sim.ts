@@ -1,8 +1,9 @@
 import { isChallengeComplete, nextChallengeTarget } from './challenge'
 import { APPROACH_ALTITUDE_M, HARD_IMPACT_SINK_MPS, LANDED_DISPLAY_S, nearestStrip, rateLanding } from './landing'
 import { islandTerrainHeight, MAIN_STRIP } from './terrain'
+import { DEFAULT_WIND } from './wind'
 import { MPS_PER_KNOT } from './types'
-import type { ControlInput, FlightPhase, LastLanding, SimEvent, SimResult, SimState, StripId, TerrainHeight } from './types'
+import type { ControlInput, FlightPhase, LastLanding, SimEvent, SimResult, SimState, StripId, TerrainHeight, Wind } from './types'
 
 const IDLE_THROTTLE = 0.1
 const THROTTLE_UP_RATE = 1.5
@@ -133,7 +134,7 @@ function crash(terrainHeight: TerrainHeight, reason: 'sea' | 'hard-impact' | 'st
 	return { state: initialStatePreservingChallenge(terrainHeight, challengeTarget), events: [{ type: 'crashed', reason }] }
 }
 
-export function stepSim(state: SimState, input: ControlInput, dtRaw: number, terrainHeight: TerrainHeight): SimResult {
+export function stepSim(state: SimState, input: ControlInput, dtRaw: number, terrainHeight: TerrainHeight, wind: Wind = DEFAULT_WIND): SimResult {
 	if (input.reset) {
 		return { state: initialStatePreservingChallenge(terrainHeight, state.challengeTarget), events: [{ type: 'reset' }] }
 	}
@@ -246,8 +247,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	}
 	const gamma = flightPathAngle(verticalSpeed, speed)
 	const cosGamma = Math.cos(gamma)
-	const nextX = state.position.x + Math.sin(yaw) * speed * cosGamma * dt
-	const nextZ = state.position.z + -Math.cos(yaw) * speed * cosGamma * dt
+	const nextX = state.position.x + Math.sin(yaw) * speed * cosGamma * dt + (state.onGround ? 0 : wind.x * dt)
+	const nextZ = state.position.z + -Math.cos(yaw) * speed * cosGamma * dt + (state.onGround ? 0 : wind.z * dt)
 	let nextPosition = {
 		x: nextX,
 		y: ground ? terrainHeight(nextX, nextZ) : state.position.y + verticalSpeed * dt,

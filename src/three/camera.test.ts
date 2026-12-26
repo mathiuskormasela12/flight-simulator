@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cameraModeLabel, cameraPlacement, DEFAULT_CAMERA_MODE, DEFAULT_ORBIT, nextCameraMode, ORBIT_MAX_ELEVATION, ORBIT_MIN_ELEVATION, updateOrbitAngles } from './camera'
+import { cameraModeLabel, cameraPlacement, chaseCameraFactor, DEFAULT_CAMERA_MODE, DEFAULT_ORBIT, nextCameraMode, ORBIT_MAX_ELEVATION, ORBIT_MIN_ELEVATION, shouldSnapChaseCamera, updateOrbitAngles } from './camera'
 import type { CameraPose, OrbitAngles } from './camera'
 
 function pose(patch: Partial<CameraPose> = {}): CameraPose {
@@ -51,6 +51,26 @@ describe('orbit angles', () => {
 		const current: OrbitAngles = { azimuth: 1, elevation: 0.2 }
 		updateOrbitAngles(current, 50, 50)
 		expect(current).toEqual({ azimuth: 1, elevation: 0.2 })
+	})
+})
+
+describe('chase camera smoothing', () => {
+	it('applies no movement for a zero frame time', () => {
+		expect(chaseCameraFactor(0)).toBe(0)
+	})
+
+	it('moves a small fraction each frame at 60 fps so the camera lags smoothly', () => {
+		expect(chaseCameraFactor(1 / 60)).toBeCloseTo(0.0801, 3)
+		expect(chaseCameraFactor(1 / 30)).toBeGreaterThan(chaseCameraFactor(1 / 60))
+	})
+
+	it('settles onto the target after a long frame', () => {
+		expect(chaseCameraFactor(5)).toBeCloseTo(1, 5)
+	})
+
+	it('snaps only when the camera is far from its target', () => {
+		expect(shouldSnapChaseCamera({ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 })).toBe(false)
+		expect(shouldSnapChaseCamera({ x: 0, y: 0, z: 0 }, { x: 100, y: 0, z: 0 })).toBe(true)
 	})
 })
 

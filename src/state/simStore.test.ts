@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TerrainHeight } from '../sim/types'
+import { DEFAULT_WIND } from '../sim/wind'
+import type { SimState, TerrainHeight } from '../sim/types'
 import { createSimStore, stepSimStore } from './simStore'
 
 const flatTerrain: TerrainHeight = () => 0
@@ -29,6 +30,36 @@ describe('simStore', () => {
 		}
 		expect(store.state.speed).toBeGreaterThan(5)
 		expect(store.state.throttle).toBeGreaterThan(0.5)
+	})
+
+	it('defaults its wind to the light default wind', () => {
+		expect(createSimStore(flatTerrain).wind).toEqual(DEFAULT_WIND)
+	})
+
+	it('forwards a custom wind to stepSim when stepping airborne', () => {
+		const store = createSimStore(flatTerrain, true, { x: 2, z: 0 })
+		store.state = {
+			position: { x: 0, y: 100, z: 0 },
+			speed: 40,
+			pitch: 0,
+			roll: 0,
+			yaw: 0,
+			throttle: 0.7,
+			phase: 'airborne',
+			onGround: false,
+			flapsDown: false,
+			stalled: false,
+			stabilityAssist: true,
+			verticalSpeed: 0,
+			lastLanding: null,
+			landedElapsedS: 0,
+			challengeTarget: null,
+			challengeCompleted: false,
+		} satisfies SimState
+		for (let i = 0; i < 20; i += 1) {
+			stepSimStore(store, 0.05)
+		}
+		expect(store.state.position.x).toBeCloseTo(2, 5)
 	})
 
 	it('resets to the Main Strip through the reset input', () => {

@@ -3,7 +3,7 @@ import type { StripDefinition } from './terrain'
 import type { LandingRating, StripId } from './types'
 
 export const LANDING_RADIUS_M = 30
-export const PERFECT_SINK_MPS = 2.5
+export const PERFECT_SINK_MPS = 2.75
 export const GOOD_SINK_MPS = 4
 export const PERFECT_ALIGNMENT_M = 5
 export const HARD_IMPACT_SINK_MPS = 5

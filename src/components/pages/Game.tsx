@@ -21,8 +21,8 @@ const KEY_GROUPS = {
 	rollRight: ['d', 'D', 'ArrowRight'],
 }
 
-function anyPressed(pressed: string[], keys: string[]): boolean {
-	return keys.some((key) => pressed.includes(key))
+function anyPressed(pressed: Set<string>, keys: string[]): boolean {
+	return keys.some((key) => pressed.has(key))
 }
 
 export function Game() {
@@ -52,15 +52,14 @@ export function Game() {
 		let lastDragX = 0
 		let lastDragY = 0
 		const applyKeys = () => {
-			const keys = Array.from(pressed)
 			const settings = store.get(settingsAtom)
 			const factor = sensitivityFactor(settings.sensitivity)
 			const input = sim.input
 			input.throttleUp = pressed.has('Shift')
 			input.throttleDown = pressed.has('Control')
 			input.brake = pressed.has(' ')
-			input.pitch = (((anyPressed(keys, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.pitchDown) ? 1 : 0)) * factor)
-			input.roll = (((anyPressed(keys, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(keys, KEY_GROUPS.rollLeft) ? 1 : 0)) * factor)
+			input.pitch = (((anyPressed(pressed, KEY_GROUPS.pitchUp) ? 1 : 0) - (anyPressed(pressed, KEY_GROUPS.pitchDown) ? 1 : 0)) * factor)
+			input.roll = (((anyPressed(pressed, KEY_GROUPS.rollRight) ? 1 : 0) - (anyPressed(pressed, KEY_GROUPS.rollLeft) ? 1 : 0)) * factor)
 			input.stabilityAssist = settings.stabilityAssist
 		}
 		const resetFlaps = () => {
