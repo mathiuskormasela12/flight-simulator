@@ -486,6 +486,38 @@ describe('landing rules', () => {
 	})
 })
 
+describe('landing tuning playtest with default wind', () => {
+	it('earns Perfect on a flared approach from a shallow descent', () => {
+		const { events } = stepUntilLanding(gentleLanding({ verticalSpeed: -2 }), input({ pitch: 0.5 }))
+		const landed = events.find((event) => event.type === 'landed')
+		expect(landed).toMatchObject({ type: 'landed', stripId: 'main', rating: 'Perfect' })
+	})
+
+	it('earns only Good for the same descent without a Flare', () => {
+		const { events } = stepUntilLanding(gentleLanding({ verticalSpeed: -2 }), input({ pitch: 0 }))
+		const landed = events.find((event) => event.type === 'landed')
+		expect(landed).toMatchObject({ type: 'landed', stripId: 'main', rating: 'Good' })
+	})
+
+	it('lets a Flare rescue a steep descent from Hard to Good', () => {
+		const flared = stepUntilLanding(gentleLanding({ verticalSpeed: -4 }), input({ pitch: 0.5 }))
+		const unflared = stepUntilLanding(gentleLanding({ verticalSpeed: -4 }), input({ pitch: 0 }))
+		expect(flared.events.find((event) => event.type === 'landed')).toMatchObject({ rating: 'Good' })
+		expect(unflared.events.find((event) => event.type === 'landed')).toMatchObject({ rating: 'Hard' })
+	})
+
+	it('still crashes a very steep unflared descent above the hard-impact threshold', () => {
+		const { events } = stepUntilLanding(gentleLanding({ verticalSpeed: -5.2 }), input({ pitch: 0 }))
+		expect(events.some((event) => event.type === 'crashed' && event.reason === 'hard-impact')).toBe(true)
+	})
+
+	it('keeps a flared landing on the Main Strip despite wind drift', () => {
+		const { state, events } = stepUntilLanding(gentleLanding({ verticalSpeed: -2 }), input({ pitch: 0.5 }))
+		expect(events.some((event) => event.type === 'landed' && event.stripId === 'main')).toBe(true)
+		expect(Math.abs(state.position.x)).toBeLessThan(30)
+	})
+})
+
 describe('reset and crash', () => {
 	it('resets to the Main Strip when reset is requested', () => {
 		const flying = airborneState({ position: { x: 50, y: 200, z: -80 } })

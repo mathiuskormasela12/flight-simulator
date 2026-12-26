@@ -36,6 +36,10 @@ _Avoid_: Over-speed, redline
 Wing trailing-edge surfaces toggled with F that lower the stall speed when down, aiding gentle approaches and Landings.
 _Avoid_: Slats
 
+**Wind**:
+A constant light wind (4 m/s, about 8 knots) blowing across the Main Strip takeoff heading. It drifts the Skyhopper downwind in flight but never affects airspeed, heading, or ground handling, so it nudges without dominating.
+_Avoid_: Gusts, weather, crosswind (as a separate system)
+
 **Stability Assist**:
 A gentle aid that levels the **Aircraft** when the pilot lets go of the controls, weakening while the controls are deflected. Toggleable with T, default on; switching it off leaves the **Aircraft** holding its attitude.
 _Avoid_: Autopilot, auto-level

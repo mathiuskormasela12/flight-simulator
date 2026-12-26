@@ -53,6 +53,11 @@ export type ControlInput = {
 
 export type TerrainHeight = (x: number, z: number) => number
 
+export type Wind = {
+	x: number
+	z: number
+}
+
 export type SimEvent =
 	| { type: 'liftoff' }
 	| { type: 'stalled' }
