@@ -31,9 +31,10 @@ describe('rateLanding', () => {
 		expect(rateLanding({ sinkRateMps: -1, pitch: 0, pitchInput: 0.5, stripDistanceM: 0 })).toBe('Perfect')
 	})
 
-	it('keeps the Good boundary at 4 m/s and the Perfect boundary at 2.5 m/s', () => {
+	it('keeps the Good boundary at 4 m/s and the Perfect boundary at 2.75 m/s', () => {
 		expect(rateLanding({ sinkRateMps: -4, pitch: 0.3, pitchInput: 1, stripDistanceM: 0 })).toBe('Good')
-		expect(rateLanding({ sinkRateMps: -2.5, pitch: 0.3, pitchInput: 1, stripDistanceM: 5 })).toBe('Perfect')
+		expect(rateLanding({ sinkRateMps: -2.75, pitch: 0.3, pitchInput: 1, stripDistanceM: 5 })).toBe('Perfect')
+		expect(rateLanding({ sinkRateMps: -2.8, pitch: 0.3, pitchInput: 1, stripDistanceM: 0 })).toBe('Good')
 		expect(rateLanding({ sinkRateMps: -2.5, pitch: 0.3, pitchInput: 1, stripDistanceM: 6 })).toBe('Good')
 	})
 

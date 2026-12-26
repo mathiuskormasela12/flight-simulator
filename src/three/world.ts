@@ -166,7 +166,7 @@ function buildControlTower(x: number, z: number, terrainHeight: TerrainHeight): 
 	return group
 }
 
-function buildWindsock(x: number, z: number, terrainHeight: TerrainHeight): THREE.Group {
+export function buildWindsock(x: number, z: number, terrainHeight: TerrainHeight): THREE.Group {
 	const group = new THREE.Group()
 	const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6, 8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5, metalness: 0.6 }))
 	pole.position.y = 3
@@ -204,13 +204,16 @@ export function buildAirportDressing(terrainHeight: TerrainHeight): THREE.Group 
 		[sideX - 5.2, -33.2],
 		[sideX - 5.2, 58],
 	]
-	for (const [x, z] of cratePositions) {
-		const crate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), crateMaterial)
-		crate.position.set(x, terrainHeight(x, z) + 0.8, z)
-		crate.rotation.y = 0.3
-		crate.castShadow = true
-		group.add(crate)
-	}
+	const crates = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), crateMaterial, cratePositions.length)
+	const crateMatrix = new THREE.Matrix4()
+	const crateQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3, 0))
+	const crateScale = new THREE.Vector3(1, 1, 1)
+	cratePositions.forEach(([x, z], index) => {
+		crateMatrix.compose(new THREE.Vector3(x, terrainHeight(x, z) + 0.8, z), crateQuaternion, crateScale)
+		crates.setMatrixAt(index, crateMatrix)
+	})
+	crates.castShadow = true
+	group.add(crates)
 	return group
 }
 
@@ -277,11 +280,9 @@ export function buildScenery(terrainHeight: TerrainHeight): { group: THREE.Group
 	rockMesh.castShadow = true
 	group.add(rockMesh)
 	const clouds: THREE.Sprite[] = []
-	const cloudTextureShared = cloudTexture()
+	const cloudMaterial = new THREE.SpriteMaterial({ map: cloudTexture(), transparent: true, depthWrite: false, opacity: 0.85 })
 	for (let i = 0; i < 12; i += 1) {
-		const sprite = new THREE.Sprite(
-			new THREE.SpriteMaterial({ map: cloudTextureShared, transparent: true, depthWrite: false, opacity: 0.85 }),
-		)
+		const sprite = new THREE.Sprite(cloudMaterial)
 		const cloudScale = 70 + random() * 50
 		sprite.scale.set(cloudScale, cloudScale * 0.45, 1)
 		sprite.position.set((random() - 0.5) * 1600, 130 + random() * 70, (random() - 0.5) * 1600)

@@ -54,7 +54,7 @@ const CHASE_DISTANCE_M = 11
 const CHASE_HEIGHT_M = 3.4
 const CHASE_LOOK_AHEAD_M = 12
 const CHASE_LOOK_HEIGHT_M = 1
-export const CHASE_SMOOTHING_RATE = 4
+export const CHASE_SMOOTHING_RATE = 5
 const CHASE_SNAP_DISTANCE_M = 40
 
 export function chaseCameraFactor(dt: number): number {

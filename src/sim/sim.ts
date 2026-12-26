@@ -247,8 +247,8 @@ export function stepSim(state: SimState, input: ControlInput, dtRaw: number, ter
 	}
 	const gamma = flightPathAngle(verticalSpeed, speed)
 	const cosGamma = Math.cos(gamma)
-	const nextX = state.position.x + Math.sin(yaw) * speed * cosGamma * dt + (ground ? 0 : wind.x * dt)
-	const nextZ = state.position.z + -Math.cos(yaw) * speed * cosGamma * dt + (ground ? 0 : wind.z * dt)
+	const nextX = state.position.x + Math.sin(yaw) * speed * cosGamma * dt + (state.onGround ? 0 : wind.x * dt)
+	const nextZ = state.position.z + -Math.cos(yaw) * speed * cosGamma * dt + (state.onGround ? 0 : wind.z * dt)
 	let nextPosition = {
 		x: nextX,
 		y: ground ? terrainHeight(nextX, nextZ) : state.position.y + verticalSpeed * dt,

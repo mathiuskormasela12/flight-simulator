@@ -9,6 +9,7 @@ import type { CameraMode, OrbitAngles } from './camera'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
 import { buildAirportDressing, buildChallengeBeacon, buildScenery, buildStrip, buildTerrain } from './world'
+import { WIND_SPEED_MPS } from '../sim/wind'
 
 export type GameScene = {
 	render(state: SimState, dt: number, cameraMode: CameraMode, orbit: OrbitAngles): void
@@ -120,7 +121,7 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 			sun.target.updateMatrixWorld()
 			water.offset.set(elapsed * 0.008, elapsed * 0.005)
 			for (const cloud of clouds) {
-				cloud.position.x += dt * 4
+				cloud.position.x += dt * WIND_SPEED_MPS
 				if (cloud.position.x > 1800) {
 					cloud.position.x = -1800
 				}

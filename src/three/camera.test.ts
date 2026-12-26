@@ -60,7 +60,7 @@ describe('chase camera smoothing', () => {
 	})
 
 	it('moves a small fraction each frame at 60 fps so the camera lags smoothly', () => {
-		expect(chaseCameraFactor(1 / 60)).toBeCloseTo(0.0645, 3)
+		expect(chaseCameraFactor(1 / 60)).toBeCloseTo(0.0801, 3)
 		expect(chaseCameraFactor(1 / 30)).toBeGreaterThan(chaseCameraFactor(1 / 60))
 	})
 

@@ -89,11 +89,45 @@ describe('wind drift in flight', () => {
 	})
 
 	it('applies along the heading as well as across it', () => {
-		const headwind: Wind = { x: 0, z: -WIND_SPEED_MPS }
-		const withWind = stepMany(airborneState(), idleInput, 5, 0.05, headwind)
+		const tailwind: Wind = { x: 0, z: -WIND_SPEED_MPS }
+		const withWind = stepMany(airborneState(), idleInput, 5, 0.05, tailwind)
 		const withoutWind = stepMany(airborneState(), idleInput, 5, 0.05, NO_WIND)
 		expect(withWind.position.z - withoutWind.position.z).toBeCloseTo(-WIND_SPEED_MPS * 5, 0)
 		expect(withWind.position.x).toBeCloseTo(withoutWind.position.x, 5)
+	})
+
+	it('pushes the Skyhopper backwards against a headwind along the heading', () => {
+		const headwind: Wind = { x: 0, z: WIND_SPEED_MPS }
+		const withWind = stepMany(airborneState(), idleInput, 5, 0.05, headwind)
+		const withoutWind = stepMany(airborneState(), idleInput, 5, 0.05, NO_WIND)
+		expect(withWind.position.z - withoutWind.position.z).toBeCloseTo(WIND_SPEED_MPS * 5, 0)
+		expect(withWind.position.x).toBeCloseTo(withoutWind.position.x, 5)
+	})
+
+	it('does not drift on the liftoff frame itself', () => {
+		const justBelowRotation: SimState = {
+			position: { x: 0, y: 0, z: 100 },
+			speed: 28,
+			pitch: 0,
+			roll: 0,
+			yaw: 0,
+			throttle: 1,
+			phase: 'takeoff-roll',
+			onGround: true,
+			flapsDown: false,
+			stalled: false,
+			stabilityAssist: true,
+			verticalSpeed: 0,
+			lastLanding: null,
+			landedElapsedS: 0,
+			challengeTarget: null,
+			challengeCompleted: false,
+		}
+		const ctrl = { ...idleInput, throttleUp: true, pitch: 1 }
+		const withWind = stepSim(justBelowRotation, ctrl, 0.05, flatTerrain).state
+		const withoutWind = stepSim(justBelowRotation, ctrl, 0.05, flatTerrain, NO_WIND).state
+		expect(withWind.onGround).toBe(false)
+		expect(withWind.position.x).toBe(withoutWind.position.x)
 	})
 
 	it('does not drift the Skyhopper while on the ground', () => {
