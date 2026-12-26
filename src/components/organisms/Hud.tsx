@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import type { FlightPhase } from '../../sim/types'
-import { hudSnapshotAtom, settingsAtom } from '../../state/atoms'
+import { cameraModeAtom, hudSnapshotAtom, settingsAtom } from '../../state/atoms'
+import { cameraModeLabel } from '../../three/camera'
 import { AttitudeIndicator } from '../atoms/AttitudeIndicator'
 import { AirspeedTape } from '../molecules/AirspeedTape'
 import { AltitudeTape } from '../molecules/AltitudeTape'
@@ -29,6 +30,7 @@ const PHASE_LABELS: Record<FlightPhase, string> = {
 export function Hud() {
 	const snapshot = useAtomValue(hudSnapshotAtom)
 	const settings = useAtomValue(settingsAtom)
+	const cameraMode = useAtomValue(cameraModeAtom)
 	if (!settings.hudVisible) {
 		return null
 	}
@@ -77,6 +79,9 @@ export function Hud() {
 					)}
 				</div>
 			)}
+			<p className="absolute bottom-28 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-slate-950/45 px-4 py-1 text-xs font-black tracking-[0.25em] backdrop-blur-md">
+				📷 {cameraModeLabel(cameraMode)} · C TO SWITCH{cameraMode === 'orbit' ? ' · DRAG TO ORBIT' : ''}
+			</p>
 			<div className="absolute bottom-6 left-1/2 -translate-x-1/2">
 				<ThrottleGauge throttle={snapshot.throttle} flapsDown={snapshot.flapsDown} verticalSpeedFpm={snapshot.verticalSpeedFpm} />
 			</div>

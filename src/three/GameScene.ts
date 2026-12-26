@@ -4,12 +4,14 @@ import { challengeStrip } from '../sim/challenge'
 import { islandTerrainHeight, STRIPS } from '../sim/terrain'
 import type { TerrainHeight } from '../sim/types'
 import type { SimState } from '../sim/types'
+import { cameraPlacement, DEFAULT_ORBIT } from './camera'
+import type { CameraMode, OrbitAngles } from './camera'
 import { buildSkyhopper } from './Skyhopper'
 import { waterTexture } from './textures'
 import { buildAirportDressing, buildChallengeBeacon, buildScenery, buildStrip, buildTerrain } from './world'
 
 export type GameScene = {
-	render(state: SimState, dt: number): void
+	render(state: SimState, dt: number, cameraMode?: CameraMode, orbit?: OrbitAngles): void
 	dispose(): void
 }
 
@@ -83,7 +85,7 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 	resize()
 	window.addEventListener('resize', resize)
 	return {
-		render(state, dt) {
+		render(state, dt, cameraMode, orbit) {
 			elapsed += dt
 			const targetStrip = challengeStrip(state.challengeTarget)
 			if (targetStrip !== null) {
@@ -119,20 +121,23 @@ export function createGameScene(canvas: HTMLCanvasElement, terrainHeight: Terrai
 					cloud.position.x = -1800
 				}
 			}
-			const forward = new THREE.Vector3(Math.sin(state.yaw), 0, -Math.cos(state.yaw))
-			const desired = new THREE.Vector3()
-				.copy(aircraft.position)
-				.addScaledVector(forward, -11)
-			desired.y += 3.4
-			if (camera.position.distanceTo(desired) > 40) {
-				camera.position.copy(desired)
+			const placement = cameraPlacement(cameraMode ?? 'chase', { position: { x: aircraft.position.x, y: aircraft.position.y, z: aircraft.position.z }, yaw: state.yaw, pitch: state.pitch }, orbit ?? DEFAULT_ORBIT)
+			const desired = new THREE.Vector3(placement.position.x, placement.position.y, placement.position.z)
+			if (cameraMode === 'chase') {
+				if (camera.position.distanceTo(desired) > 40) {
+					camera.position.copy(desired)
+				} else {
+					const factor = 1 - Math.exp(-dt * 4)
+					camera.position.lerp(desired, factor)
+				}
 			} else {
-				const factor = 1 - Math.exp(-dt * 4)
-				camera.position.lerp(desired, factor)
+				camera.position.copy(desired)
 			}
-			const lookTarget = new THREE.Vector3().copy(aircraft.position).addScaledVector(forward, 12)
-			lookTarget.y += 1
-			camera.lookAt(lookTarget)
+			const minHeight = terrainHeight(camera.position.x, camera.position.z) + 0.5
+			if (camera.position.y < minHeight) {
+				camera.position.y = minHeight
+			}
+			camera.lookAt(placement.lookAt.x, placement.lookAt.y, placement.lookAt.z)
 			renderer.render(scene, camera)
 		},
 		dispose() {
