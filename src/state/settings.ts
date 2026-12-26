@@ -18,7 +18,7 @@ function isPercent(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
 }
 
-const SETTINGS_KEYS = ['sensitivity', 'volume', 'hudVisible', 'stabilityAssist'] as const
+const SETTINGS_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]
 
 export function isSettings(value: unknown): value is Settings {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {

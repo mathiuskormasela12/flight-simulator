@@ -1,4 +1,5 @@
 import { createInitialState, stepSim } from '../sim/sim'
+import { DEFAULT_SETTINGS } from './settings'
 import type { ControlInput, SimEvent, SimState, TerrainHeight } from '../sim/types'
 
 export type SimStore = {
@@ -7,7 +8,7 @@ export type SimStore = {
 	terrainHeight: TerrainHeight
 }
 
-export function createSimStore(terrainHeight: TerrainHeight, stabilityAssist = true): SimStore {
+export function createSimStore(terrainHeight: TerrainHeight, stabilityAssist = DEFAULT_SETTINGS.stabilityAssist): SimStore {
 	return {
 		state: { ...createInitialState(terrainHeight), stabilityAssist },
 		input: {
