@@ -262,6 +262,25 @@ describe('FlightAudio unlock', () => {
 		expect(context.oscillators).toHaveLength(1)
 		expect(context.oscillators[0].startCalls).toHaveLength(1)
 	})
+
+	it('starts one node set when two unlocks arrive before resume resolves', async () => {
+		const { audio, context } = makeAudio()
+		const first = audio.unlock()
+		const second = audio.unlock()
+		await Promise.all([first, second])
+		expect(context.oscillators).toHaveLength(1)
+		expect(context.oscillators[0].startCalls).toHaveLength(1)
+		expect(context.bufferSources).toHaveLength(1)
+	})
+
+	it('starts no nodes when disposed while unlock is pending', async () => {
+		const { audio, context } = makeAudio()
+		const pending = audio.unlock()
+		await audio.dispose()
+		await pending
+		expect(context.oscillators).toHaveLength(0)
+		expect(context.closeCalls).toBe(0)
+	})
 })
 
 describe('FlightAudio update', () => {

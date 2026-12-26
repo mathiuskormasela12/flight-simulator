@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useAtomValue, useStore } from 'jotai'
-import { FlightAudio } from '../../audio/audio'
+import { getSharedFlightAudio } from '../../audio/audio'
 import { deriveHudSnapshot } from '../../sim/hud'
 import { islandTerrainHeight } from '../../sim/terrain'
 import { applyLandingToRecords, cameraModeAtom, hudSnapshotAtom, pausedAtom, pendingChallengeTargetAtom, recordsAtom, sensitivityFactor, settingsAtom } from '../../state/atoms'
@@ -41,7 +41,7 @@ export function Game() {
 			sim.state.challengeCompleted = false
 		}
 		const scene = createGameScene(canvas, islandTerrainHeight)
-		const audio = new FlightAudio()
+		const audio = getSharedFlightAudio()
 		audio.setVolume(store.get(settingsAtom).volume)
 		const pressed = new Set<string>()
 		let pendingReset = false
@@ -108,8 +108,10 @@ export function Game() {
 			pressed.clear()
 			applyKeys()
 		}
-		const onPointerDown = (event: PointerEvent) => {
+		const onUnlockPointerDown = () => {
 			void audio.unlock()
+		}
+		const onPointerDown = (event: PointerEvent) => {
 			if (store.get(pausedAtom) || store.get(cameraModeAtom) !== 'orbit') {
 				return
 			}
@@ -129,6 +131,7 @@ export function Game() {
 			dragging = false
 		}
 		canvas.addEventListener('pointerdown', onPointerDown)
+		window.addEventListener('pointerdown', onUnlockPointerDown)
 		window.addEventListener('pointermove', onPointerMove)
 		window.addEventListener('pointerup', onPointerUp)
 		window.addEventListener('keydown', onKeyDown)
@@ -142,6 +145,7 @@ export function Game() {
 			const dt = Math.min((now - lastTime) / 1000, 0.05)
 			lastTime = now
 			if (store.get(pausedAtom)) {
+				audio.setVolume(store.get(settingsAtom).volume)
 				frameId = requestAnimationFrame(loop)
 				return
 			}
@@ -190,6 +194,7 @@ export function Game() {
 		return () => {
 			cancelAnimationFrame(frameId)
 			canvas.removeEventListener('pointerdown', onPointerDown)
+			window.removeEventListener('pointerdown', onUnlockPointerDown)
 			window.removeEventListener('pointermove', onPointerMove)
 			window.removeEventListener('pointerup', onPointerUp)
 			window.removeEventListener('keydown', onKeyDown)

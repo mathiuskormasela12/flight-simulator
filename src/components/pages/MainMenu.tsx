@@ -1,12 +1,17 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { stripDisplayName } from '../../sim/landing'
 import type { LandingRating, StripId } from '../../sim/types'
+import { getSharedFlightAudio } from '../../audio/audio'
 import { recordsAtom, screenAtom } from '../../state/atoms'
 import { ChallengePicker } from '../organisms/ChallengePicker'
 import { SettingsPanel } from '../organisms/SettingsPanel'
 
 export function MainMenu() {
 	const setScreen = useSetAtom(screenAtom)
+	const startFlying = () => {
+		void getSharedFlightAudio().unlock()
+		setScreen('game')
+	}
 	const records = useAtomValue(recordsAtom)
 	const bestRatings = Object.entries(records.bestRatingByStrip).filter((entry): entry is [StripId, LandingRating] => entry[1] !== null)
 	return (
@@ -17,7 +22,7 @@ export function MainMenu() {
 			</p>
 			<button
 				type="button"
-				onClick={() => setScreen('game')}
+				onClick={startFlying}
 				className="rounded-full bg-yellow-400 px-8 py-4 text-lg font-black text-slate-900 shadow-xl transition hover:scale-105 hover:bg-yellow-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-white"
 			>
 				Start Flying ✈

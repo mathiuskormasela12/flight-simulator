@@ -109,6 +109,7 @@ export class FlightAudio {
 	private volumePercent: number
 	private started = false
 	private disposed = false
+	private unlockPromise: Promise<void> | null = null
 	private masterGain: GainNodeLike | null = null
 	private engineOscillator: OscillatorNodeLike | null = null
 	private engineFilter: BiquadFilterNodeLike | null = null
@@ -122,13 +123,32 @@ export class FlightAudio {
 		this.volumePercent = DEFAULT_SETTINGS.volume
 	}
 
+	isDisposed(): boolean {
+		return this.disposed
+	}
+
 	async unlock(): Promise<void> {
 		if (this.disposed || this.started) {
 			return
 		}
+		if (this.unlockPromise) {
+			return this.unlockPromise
+		}
+		this.unlockPromise = this.startNodes()
+		try {
+			await this.unlockPromise
+		} finally {
+			this.unlockPromise = null
+		}
+	}
+
+	private async startNodes(): Promise<void> {
 		this.context ??= new AudioContext()
 		if (this.context.state === 'suspended') {
 			await this.context.resume()
+		}
+		if (this.disposed) {
+			return
 		}
 		const context = this.context
 		const now = context.currentTime
@@ -233,6 +253,13 @@ export class FlightAudio {
 	}
 
 	async dispose(): Promise<void> {
+		if (!this.started && !this.unlockPromise) {
+			return
+		}
+		this.disposed = true
+		if (this.unlockPromise) {
+			await this.unlockPromise
+		}
 		if (!this.started || !this.context) {
 			return
 		}
@@ -254,11 +281,19 @@ export class FlightAudio {
 		this.windFilter = null
 		this.windGain = null
 		this.started = false
-		this.disposed = true
 		await this.context.close()
 	}
 
 	private applyMasterGain(now: number): void {
 		this.masterGain?.gain.setTargetAtTime(masterGainForVolume(this.volumePercent), now, VOLUME_SMOOTHING_S)
 	}
+}
+
+let sharedAudio: FlightAudio | null = null
+
+export function getSharedFlightAudio(): FlightAudio {
+	if (sharedAudio === null || sharedAudio.isDisposed()) {
+		sharedAudio = new FlightAudio()
+	}
+	return sharedAudio
 }
